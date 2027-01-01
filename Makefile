@@ -34,7 +34,7 @@ deny:
 # Nessun mutante vivo. SHARD=0/6 ne prova un sesto, come in CI.
 SHARD ?= 0/1
 mutants:
-	cargo mutants --package zakix_core --package zakix_scene --features $(FULL) --no-shuffle --jobs $(or $(JOBS),2) --shard $(SHARD)
+	cargo mutants --package zakix_core --package zakix_scene --features full --no-shuffle --jobs $(or $(JOBS),2) --shard $(SHARD)
 
 # Il pilota gioca da solo e stampa la tabella del bilanciamento (ADR 0013), nell'edizione completa.
 GAMES ?= 1000
