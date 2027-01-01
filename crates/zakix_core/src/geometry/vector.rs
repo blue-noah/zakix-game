@@ -90,6 +90,12 @@ impl Dir {
     /// Verso destra.
     pub const RIGHT: Self = Self { x: Self::ONE, y: 0 };
 
+    /// Una direzione già calcolata, per le tabelle: la lunghezza deve essere 1.
+    #[must_use]
+    pub(crate) const fn raw(x: i16, y: i16) -> Self {
+        Self { x, y }
+    }
+
     /// La direzione di uno spostamento, e la sua lunghezza. Lo spostamento nullo non ha direzione:
     /// vale verso destra.
     #[must_use]
@@ -261,6 +267,7 @@ mod tests {
     fn given_a_direction_when_turning_it_then_left_back_and_mirror_are_where_they_should() {
         let start = Dir { x: 9_830, y: 13_107 };
 
+        assert_eq!(Dir::raw(9_830, 13_107), start);
         assert_eq!(start.left(), Dir { x: -13_107, y: 9_830 });
         assert_eq!(start.back(), Dir { x: -9_830, y: -13_107 });
         assert_eq!(start.mirrored(), Dir { x: 9_830, y: -13_107 });

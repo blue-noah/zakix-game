@@ -1,8 +1,8 @@
 # I comandi di Zakix. L'elenco con le spiegazioni è in CLAUDE.md.
 
-.PHONY: check fmt clippy test deny mutants
+.PHONY: check fmt clippy test test-wasm deny mutants
 
-check: fmt clippy test deny
+check: fmt clippy test test-wasm deny
 
 fmt:
 	cargo fmt --all --check
@@ -16,6 +16,12 @@ test:
 	cargo llvm-cov clean --workspace
 	cargo llvm-cov --no-report --workspace --locked
 	cargo llvm-cov report $(COVERED) --fail-under-lines 100 --fail-under-regions 100 --fail-under-functions 100
+
+# Le stesse prove del core compilate per WebAssembly, fatte girare da Node: la partita di riferimento deve
+# lasciare la stessa impronta.
+test-wasm:
+	CARGO_TARGET_WASM32_WASIP1_RUNNER="node --no-warnings $(CURDIR)/scripts/wasi.mjs" \
+		cargo test --quiet --package zakix_core --target wasm32-wasip1 --locked --test reference --test geometry
 
 deny:
 	cargo deny --locked check

@@ -30,7 +30,7 @@ Nel `Makefile`, da tenere aggiornati qui. Quelli segnati con ○ arrivano con la
 
 | Comando | Che cosa fa |
 | --- | --- |
-| `make check` | tutto ciò che la CI controlla: fmt, clippy, test con copertura, deny |
+| `make check` | tutto ciò che la CI controlla: fmt, clippy, test con copertura, test in WebAssembly, deny |
 | `make mutants` | mutation testing di core e scena |
 | `make play` | ○ il gioco sul Mac |
 | `make web` | ○ la versione web in `web/dist`, servita in locale |

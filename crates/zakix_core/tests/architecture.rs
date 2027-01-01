@@ -26,7 +26,7 @@ fn sources(folder: &Path, found: &mut Vec<(String, String)>) {
         let path = entry.expect("una voce della cartella").path();
         if path.is_dir() {
             sources(&path, found);
-        } else {
+        } else if !path.ends_with("tests.rs") {
             let text = fs::read_to_string(&path).expect("un sorgente");
             let code = text.split("#[cfg(test)]\nmod tests").next().unwrap_or_default();
             found.push((path.display().to_string(), code.to_owned()));

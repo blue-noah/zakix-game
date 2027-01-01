@@ -10,9 +10,11 @@
 extern crate std;
 
 mod fingerprint;
+pub mod game;
 pub mod geometry;
 mod number;
 mod random;
+pub mod reference;
 
 pub use fingerprint::Fingerprint;
 pub use random::Random;
