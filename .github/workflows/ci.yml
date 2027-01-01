@@ -30,6 +30,7 @@ jobs:
       rust: ${{ steps.paths.outputs.rust }}
       rules: ${{ steps.paths.outputs.rules }}
       deps: ${{ steps.paths.outputs.deps }}
+      amiga: ${{ steps.paths.outputs.amiga }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -70,6 +71,7 @@ jobs:
           {
             echo "rust=$(has '^crates/')"
             echo "rules=$(has '^crates/zakix_core/')"
+            echo "amiga=$(has '^amiga/|^crates/zakix_core/')"
             echo "deps=$(has '(^|/)Cargo\.(toml|lock)$|^deny\.toml$')"
           } | tee -a "$GITHUB_OUTPUT"
 
@@ -166,10 +168,40 @@ jobs:
       - name: Build
         run: cargo build --workspace --locked
 
+  # La partita di riferimento su un Amiga emulato: la stessa impronta del Mac (ADR 0011).
+  amiga:
+    needs: changes
+    if: needs.changes.outputs.amiga == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install zsh and ALSA
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq zsh libasound2t64
+      - name: Our llc
+        run: |
+          amiga/tools/llc.sh "$RUNNER_TEMP/llvm-m68k"
+          echo "LLC=$RUNNER_TEMP/llvm-m68k/bin/llc" >> "$GITHUB_ENV"
+      - name: Install Copperline
+        env:
+          COPPERLINE: "1.5.0"
+          SHA256: 518d760a18d411a37d9925748c2e5ad71873f3fdb82fc590790d674262462313
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/copperline.AppImage" \
+            "https://github.com/CopperlineHQ/Copperline/releases/download/v$COPPERLINE/Copperline-$COPPERLINE-x86_64.AppImage"
+          echo "$SHA256  $RUNNER_TEMP/copperline.AppImage" | sha256sum --check
+          chmod +x "$RUNNER_TEMP/copperline.AppImage"
+          cd "$RUNNER_TEMP" && ./copperline.AppImage --appimage-extract > /dev/null
+      - name: The reference game
+        run: make -C amiga probe probe-stock CONTAINER=podman LLC="$LLC" COPPERLINE="$RUNNER_TEMP/squashfs-root/AppRun"
+
   # Il solo controllo che main chiede: ogni lavoro è passato, o non serviva.
   ci-ok:
     if: always()
-    needs: [changes, lint, test, mutants, macos]
+    needs: [changes, lint, test, mutants, macos, amiga]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
