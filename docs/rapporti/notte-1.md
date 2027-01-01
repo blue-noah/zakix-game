@@ -1,10 +1,10 @@
 # Rapporto della prima notte
 
-Aggiornato alla **tappa 6**, 1° gennaio 2027.
+Aggiornato alla **tappa 7**, 2 gennaio 2027.
 
 ## Che cosa c'è
 
-Il repository, i controlli, la CI e le regole nel core: geometria, lama, inquilino, punti, i tre modi, i quattro mondi, il cursore, le due edizioni, l'agente e il pilota. Non c'è ancora niente da giocare.
+Il repository, i controlli, la CI e le regole nel core: geometria, lama, inquilino, punti, i tre modi, i quattro mondi, il cursore, le due edizioni, l'agente, il pilota e la scena. Non c'è ancora niente da giocare, ma `make snapshot` salva come si vedrà.
 
 ## Le misure
 
@@ -55,9 +55,12 @@ Lo studio chiesto durante la notte è in `docs/studi/geo3d.md`. In breve: risolv
 - Nel Vuoto, vicino a un angolo, l'inquilino usciva e rientrava anche 9 volte di fila. Ora rientra sempre con almeno 15° dal bordo, e non succede più di due volte.
 - Nell'Erba nemmeno lo scatto supera la velocità massima di 5 S al secondo.
 - Il cursore ricontrolla il taglio a ogni passo mentre si inclina: sullo Z80 non è misurato, e con questi tempi sarà da alleggerire.
+- La scena ha 16 colori per quadro, con una tavolozza che cambia: la stessa regola vale per il Mac e per l'MSX (ADR 0015).
+- Non c'è la lastra vecchia sul fondo, che nel mockup c'era: restano il buio e il pezzo che cade.
+- I ciuffi d'erba stanno tutti sotto l'inquilino: nel mockup alcuni lo coprivano.
 
 ## Domande
 
-1. Le regole di `main` (PR obbligatoria, `ci-ok` richiesto) su GitHub non ci sono ancora. Stanno in un repository di configurazione che il piano non nomina, quindi non l'ho toccato. Proposta: aggiungerci `zakix-game` copiando il file di HiraHira.
+1. Nessuna sulle regole di `main`: sono attive, chieste durante la notte. Resta da aggiungere l'app dei safe settings ai due repository nuovi, `zakix-game` e `zakix-site`.
 2. L'MSX: il taglio dura 0,3 s sullo Z80. Proposta: coprirlo con un'animazione di un terzo di secondo in cui il gioco è fermo, e accettare Geo3D per il disegno quando la cartuccia ce l'ha.
 3. Il bilanciamento: oggi conviene non rischiare. Proposta: in Tensione la lama spezzata costa 5 secondi invece di chiudere la partita, e un mondo ne dà 5 invece di 15. Non l'ho applicata.
