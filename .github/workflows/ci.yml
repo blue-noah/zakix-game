@@ -1,0 +1,175 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  # Una volta a settimana tutto, qualunque cosa sia cambiata: avvisi di sicurezza nuovi per cargo deny,
+  # e una cache fresca su main.
+  schedule:
+    - cron: "0 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  # Che cosa è cambiato: i lavori che non ne dipendono non partono. Se cambiano la CI, gli strumenti o
+  # le regole comuni, o se non c'è un punto di confronto, parte tutto.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      rust: ${{ steps.paths.outputs.rust }}
+      rules: ${{ steps.paths.outputs.rules }}
+      deps: ${{ steps.paths.outputs.deps }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: No ignored file is tracked
+        run: |
+          tracked=$(git ls-files --cached --ignored --exclude-standard)
+          if [[ -n $tracked ]]; then
+            echo "::error::Files that .gitignore names are tracked: take them out with git rm --cached."
+            head -n 20 <<< "$tracked"
+            exit 1
+          fi
+      - name: Changed paths
+        id: paths
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -euo pipefail
+          everything=false
+          files=""
+          if [ "$EVENT" != pull_request ] && [ "$EVENT" != push ]; then
+            everything=true
+          elif [ -z "$BASE" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            everything=true
+          else
+            files=$(git -c core.quotePath=false diff --no-renames --name-only "$BASE" HEAD)
+            printf '%s\n' "$files"
+            if grep -qE '^(\.github/workflows/ci\.yml|Makefile|Cargo\.(toml|lock)|\.node-version|rust-toolchain\.toml|deny\.toml|clippy\.toml|rustfmt\.toml)$' <<<"$files"; then
+              everything=true
+            fi
+          fi
+          has() {
+            if [ "$everything" = true ] || grep -qE "$1" <<<"$files"; then echo true; else echo false; fi
+          }
+          {
+            echo "rust=$(has '^crates/')"
+            echo "rules=$(has '^crates/zakix_core/')"
+            echo "deps=$(has '(^|/)Cargo\.(toml|lock)$|^deny\.toml$')"
+          } | tee -a "$GITHUB_OUTPUT"
+
+  lint:
+    needs: changes
+    if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.deps == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Rust cache
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Install cargo-deny
+        uses: taiki-e/install-action@fe39cc19c8f6b1bc171c48a13a5da942d7cdecbd # v2.91.13
+        with:
+          tool: cargo-deny
+      - name: Format, clippy, licences
+        run: make fmt clippy deny
+
+  # Copertura 100% di righe, regioni e funzioni (ADR 0007).
+  test:
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Rust cache
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Install cargo-llvm-cov
+        uses: taiki-e/install-action@fe39cc19c8f6b1bc171c48a13a5da942d7cdecbd # v2.91.13
+        with:
+          tool: cargo-llvm-cov
+      - name: Tests with coverage
+        run: make test
+
+  # Nessun mutante vivo nelle regole (ADR 0007), in quattro parti insieme.
+  mutants:
+    needs: changes
+    if: needs.changes.outputs.rules == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Rust cache
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' && matrix.shard == 0 }}
+      - name: Install cargo-mutants
+        uses: taiki-e/install-action@fe39cc19c8f6b1bc171c48a13a5da942d7cdecbd # v2.91.13
+        with:
+          tool: cargo-mutants
+      - name: Mutation testing
+        run: make mutants SHARD=${{ matrix.shard }}/4
+
+  # Il Mac compila soltanto: le prove girano su Linux, che costa meno.
+  macos:
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Rust cache
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Build
+        run: cargo build --workspace --locked
+
+  # Il solo controllo che main chiede: ogni lavoro è passato, o non serviva.
+  ci-ok:
+    if: always()
+    needs: [changes, lint, test, mutants, macos]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every job passed or was not needed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<<"$NEEDS"
+          jq -e '.changes.result == "success" and (to_entries | all(.value.result == "success" or .value.result == "skipped"))' <<<"$NEEDS" > /dev/null

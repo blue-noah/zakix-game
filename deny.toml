@@ -1,0 +1,36 @@
+# Solo licenze permissive, e avvisi di sicurezza (docs/architettura.md, punto 6).
+
+[advisories]
+ignore = []
+
+[licenses]
+allow = [
+    "MIT",
+    "MIT-0",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "0BSD",
+    "CC0-1.0",
+    "Unicode-3.0",
+    "Unlicense",
+]
+confidence-threshold = 0.9
+# Oggi le dipendenze sono meno delle licenze ammesse.
+unused-allowed-license = "allow"
+
+[licenses.private]
+# I crate del gioco non si pubblicano: la loro licenza è il file LICENSE.
+ignore = true
+
+[bans]
+multiple-versions = "allow"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
