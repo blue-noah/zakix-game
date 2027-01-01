@@ -31,6 +31,7 @@ jobs:
       rules: ${{ steps.paths.outputs.rules }}
       deps: ${{ steps.paths.outputs.deps }}
       amiga: ${{ steps.paths.outputs.amiga }}
+      msx: ${{ steps.paths.outputs.msx }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -72,6 +73,7 @@ jobs:
             echo "rust=$(has '^crates/')"
             echo "rules=$(has '^crates/zakix_core/')"
             echo "amiga=$(has '^amiga/|^crates/zakix_core/')"
+            echo "msx=$(has '^msx/|^crates/zakix_core/')"
             echo "deps=$(has '(^|/)Cargo\.(toml|lock)$|^deny\.toml$')"
           } | tee -a "$GITHUB_OUTPUT"
 
@@ -198,10 +200,64 @@ jobs:
       - name: The reference game
         run: make -C amiga probe probe-stock CONTAINER=podman LLC="$LLC" COPPERLINE="$RUNNER_TEMP/squashfs-root/AppRun"
 
+  # La partita di riferimento su uno Z80 emulato: la stessa impronta del Mac (ADR 0011).
+  msx:
+    needs: changes
+    if: needs.changes.outputs.msx == 'true'
+    # Fissa: openMSX, che sta nella cache, usa le librerie di questa versione.
+    runs-on: ubuntu-26.04
+    # La prima compilazione di openMSX dura una dozzina di minuti; poi viene dalla cache.
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Where the tools live
+        run: |
+          echo "OPENMSX_V9968=$RUNNER_TEMP/openmsx-v9968" >> "$GITHUB_ENV"
+          echo "RUST_Z80=$RUNNER_TEMP/rust-z80" >> "$GITHUB_ENV"
+          echo "OPENMSX=$RUNNER_TEMP/openmsx-v9968/linux/bin/openmsx" >> "$GITHUB_ENV"
+          echo "OPENMSX_HOME=$RUNNER_TEMP/openmsx-v9968/home" >> "$GITHUB_ENV"
+      - name: Install SDCC, the virtual screen and openMSX's libraries
+        run: >-
+          sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends
+          zsh sdcc xvfb xauth libgl1 libglx-mesa0 libgl1-mesa-dri
+          libsdl2-2.0-0 libsdl2-ttf-2.0-0 libglew2.2 libtcl8.6 libasound2t64
+          libvorbis0a libvorbisfile3 libtheora1 libtheoradec2 libogg0 libpng16-16t64 libfreetype6
+      - name: openMSX from the cache
+        id: openmsx
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ env.OPENMSX_V9968 }}/linux
+            ${{ env.OPENMSX_V9968 }}/home
+          key: openmsx-v9968-ubuntu-26.04-${{ hashFiles('msx/tools/openmsx-v9968.sh') }}
+      - name: Build openMSX
+        if: steps.openmsx.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get install -y -qq g++ libsdl2-dev libsdl2-ttf-dev libglew-dev libgl-dev tcl8.6-dev \
+            libasound2-dev libvorbis-dev libtheora-dev libogg-dev libpng-dev libfreetype-dev
+          msx/tools/openmsx-v9968.sh "$OPENMSX_V9968"
+          rm -rf "$OPENMSX_V9968/openMSX"
+      - name: Save openMSX in the cache
+        if: steps.openmsx.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ env.OPENMSX_V9968 }}/linux
+            ${{ env.OPENMSX_V9968 }}/home
+          key: ${{ steps.openmsx.outputs.cache-primary-key }}
+      - name: The Rust for the Z80
+        run: msx/tools/rust-z80.sh "$RUST_Z80"
+      - name: The reference game
+        timeout-minutes: 15
+        run: xvfb-run -a make -C msx core-check
+
   # Il solo controllo che main chiede: ogni lavoro è passato, o non serviva.
   ci-ok:
     if: always()
-    needs: [changes, lint, test, mutants, macos, amiga]
+    needs: [changes, lint, test, mutants, macos, amiga, msx]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

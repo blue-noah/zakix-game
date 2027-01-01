@@ -1,7 +1,7 @@
 //! Il poligono convesso: l'arena, e i pezzi che ne cadono.
 
 use super::vector::{Dir, LIMIT, Offset, Point};
-use crate::number::{log2, low, narrow, reduce, root, share, wide};
+use crate::number::{divide, log2, low, narrow, reduce, root, round14, share, wide};
 
 /// Il massimo dei lati di un'arena: il mondo che parte da più lati ne ha 16, e un taglio ne aggiunge al
 /// più uno.
@@ -57,7 +57,9 @@ pub struct Measure {
 pub struct Fit {
     center: Point,
     factor: i16,
-    shift: u8,
+    /// Quante volte si raddoppia prima di moltiplicare, e la lunghezza più grande che lo sopporta.
+    doublings: u8,
+    longest: i16,
 }
 
 impl Polygon {
@@ -250,10 +252,10 @@ impl Polygon {
         let span = across.x.max(across.y).max(1);
         // Il fattore ha 15 bit utili: si ingrandisce sempre, o si rimpicciolisce di un soffio.
         let doublings = span.leading_zeros() - 1;
-        let factor = narrow((i32::from(SPAN) << 14) / (i32::from(span) << doublings));
+        let factor = divide(u32::from(SPAN.unsigned_abs()) << 14, (span << doublings).unsigned_abs());
         let center = Point::new(middle(least.x(), most.x()), middle(least.y(), most.y()));
-        let [shift, ..] = (14 - doublings).to_le_bytes();
-        Fit { center, factor, shift }
+        let [doublings, ..] = doublings.to_le_bytes();
+        Fit { center, factor: factor.cast_signed(), doublings, longest: i16::MAX >> doublings }
     }
 
     /// Il poligono dopo la riscalatura data.
@@ -287,17 +289,21 @@ impl Fit {
         Point::new(self.scale(from_center.x), self.scale(from_center.y))
     }
 
-    /// Una lunghezza dopo la riscalatura.
+    /// Una lunghezza dopo la riscalatura. Una che finirebbe fuori dall'arena si ferma al limite.
     #[must_use]
     pub fn scale(self, length: i16) -> i16 {
-        let half = (1 << self.shift) >> 1;
-        narrow((wide(length, self.factor) + half) >> self.shift)
+        let longest = length.clamp(-self.longest, self.longest);
+        if longest != length {
+            return longest.signum() * i16::MAX;
+        }
+        // Raddoppiare prima, a 16 bit, costa molto meno che scorrere il prodotto dopo.
+        round14(wide(length << self.doublings, self.factor))
     }
 
     /// Di quanto ingrandisce: log₂, in 256-esimi.
     #[must_use]
     pub fn zoom(self) -> i16 {
-        log2(self.factor.unsigned_abs()) - i16::from(self.shift) * 256
+        log2(self.factor.unsigned_abs()) - (14 - i16::from(self.doublings)) * 256
     }
 }
 
@@ -467,5 +473,15 @@ mod tests {
     fn given_a_shape_when_taking_its_middle_then_it_is_the_mean_of_its_vertices() {
         assert_eq!(polygon(&[(0, 0), (900, 30), (300, 600)]).middle(), Point::new(400, 210));
         assert_eq!(Polygon::EMPTY.middle(), Point::ORIGIN);
+    }
+
+    #[test]
+    fn given_a_length_that_would_leave_the_arena_when_scaling_then_it_stops_at_the_limit() {
+        let tiny = Polygon::regular(4, Dir::RIGHT, Dir::RIGHT.left()).fit();
+        let fit = Fit { doublings: 4, longest: i16::MAX >> 4, ..tiny };
+
+        assert_eq!((fit.scale(2_048), fit.scale(-2_048)), (i16::MAX, -i16::MAX));
+        assert_eq!((fit.scale(2_047), fit.scale(-2_047)), (-fit.scale(-2_047), -fit.scale(2_047)));
+        assert!(fit.scale(2_047) > 32_000);
     }
 }
