@@ -1,6 +1,7 @@
 //! La partita, senza tempo né punteggio: l'arena, l'inquilino, la lama, i mondi (ADR 0002).
 
 mod blade;
+mod cursor;
 mod events;
 mod rules;
 mod session;
@@ -8,9 +9,10 @@ mod tenant;
 mod world;
 
 pub use blade::Blade;
+pub use cursor::{Buttons, Cursor};
 pub use events::{Event, Events};
 pub use rules::{Rules, RulesError};
-pub use session::{Mode, Session};
+pub use session::{Hand, Mode, Session};
 pub use tenant::Tenant;
 pub use world::{BladePace, FREE, WORLDS, World};
 
@@ -48,6 +50,30 @@ const TILTS: u16 = 17;
 /// L'angolo delle venature dal primo vertice: 0,9 radianti.
 const GRAIN: Dir = Dir::raw(10_184, 12_834);
 
+/// Il giro dell'erba, in passi: l'attesa, e tutto.
+#[cfg(feature = "full")]
+const WAIT: u8 = 66;
+#[cfg(feature = "full")]
+const CYCLE: u8 = 114;
+/// Per quanti passi trema prima di scattare.
+#[cfg(feature = "full")]
+const TREMBLE: u8 = 21;
+/// La velocità nell'attesa e nello scatto, in 256-esimi.
+#[cfg(feature = "full")]
+const STILL: u32 = 46;
+#[cfg(feature = "full")]
+const DASH: u32 = 512;
+/// Di quanto può girarsi rientrando nel vuoto, da una parte o dall'altra: da 15° a 40°, di 5° in 5°.
+#[cfg(feature = "full")]
+const TURNS: [Dir; 6] = [
+    Dir::raw(15_826, 4_240),
+    Dir::raw(15_396, 5_604),
+    Dir::raw(14_849, 6_924),
+    Dir::raw(14_189, 8_192),
+    Dir::raw(13_421, 9_397),
+    Dir::raw(12_551, 10_531),
+];
+
 /// Una partita: lo stato si legge, e cambia solo con [`Game::step`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Game {
@@ -66,6 +92,11 @@ pub struct Game {
     grown: i16,
     zoom: i16,
     grain: Dir,
+    /// La velocità dell'inquilino, senza attese né scatti.
+    speed: u16,
+    /// A che punto è il giro di attesa e scatto.
+    #[cfg(feature = "full")]
+    clock: u8,
     tenant: Tenant,
     blade: Option<Blade>,
     slice: Option<Slice>,
@@ -102,6 +133,9 @@ impl Game {
             grown: 0,
             zoom: 0,
             grain: Dir::RIGHT,
+            speed: 0,
+            #[cfg(feature = "full")]
+            clock: 0,
             tenant: Tenant::new(Dir::toward(any).0),
             blade: None,
             slice: None,
@@ -116,8 +150,10 @@ impl Game {
         if let (Some(cut), None) = (cut, self.blade) {
             events.add(if self.launch(cut) { Event::Launched } else { Event::Refused });
         }
-        if self.tenant.advance(&self.arena, &self.walls) {
-            events.add(Event::Bounced);
+        #[cfg(feature = "full")]
+        self.stir();
+        if let Some(wall) = self.tenant.advance(&self.arena, &self.walls) {
+            events.add(self.reach(wall));
         }
         let Some(blade) = &mut self.blade else { return events };
         match blade.advance(self.tenant.at, self.tenant.radius) {
@@ -146,6 +182,30 @@ impl Game {
         let speed = fraction(self.size, self.rules.blade_speed);
         self.blade = Some(Blade::new(split, cut.dir, speed, self.world().blade, self.grain));
         true
+    }
+
+    /// L'inquilino ha raggiunto una parete.
+    fn reach(&mut self, wall: usize) -> Event {
+        #[cfg(feature = "full")]
+        if !self.world().walls {
+            let turn = self.random.below(12);
+            let angle = TURNS[usize::from(turn / 2)];
+            self.tenant.cross(&self.arena, &self.walls, if turn % 2 == 0 { angle } else { angle.mirrored() });
+            return Event::Crossed;
+        }
+        self.tenant.bounce(&self.arena, &self.walls, wall);
+        Event::Bounced
+    }
+
+    /// Fa passare il tempo dell'attesa e dello scatto.
+    #[cfg(feature = "full")]
+    fn stir(&mut self) {
+        if self.world().dashes {
+            self.clock = if self.clock + 1 < CYCLE { self.clock + 1 } else { 0 };
+            if self.clock == 0 || self.clock == WAIT {
+                self.tenant.hurry(&self.arena, &self.walls, self.pace());
+            }
+        }
     }
 
     /// Il taglio è riuscito: il pezzo senza l'inquilino cade, l'altro si ingrandisce.
@@ -189,6 +249,10 @@ impl Game {
         self.first_size = log2(self.size);
         self.grown = 0;
         self.zoom = 0;
+        #[cfg(feature = "full")]
+        {
+            self.clock = 0;
+        }
         self.tenant.at = Point::ORIGIN;
         self.settle(measure);
     }
@@ -210,11 +274,22 @@ impl Game {
         let speed = grow(fraction(self.size, tenant_speed), low(quicker.min(0xFFFF)));
         let top = fraction(self.size, tenant_top_speed);
         let larger = low((zoom * u32::from(self.rules.radius_growth)) >> 8);
+        self.speed = speed.min(top);
         let radius = grow(fraction(self.size, tenant_radius), larger);
         let room = (u32::from(measure.room) * u32::from(self.rules.radius_room)) >> 8;
-        let (radius, speed) = (u32::from(radius).min(room), u32::from(speed.min(top)));
-        let signed = |value: u32| narrow(value.cast_signed());
-        self.tenant.settle(&self.arena, &self.walls, signed(radius), signed(speed));
+        let radius = narrow(u32::from(radius).min(room).cast_signed());
+        self.tenant.settle(&self.arena, &self.walls, radius, self.pace(), self.world().walls);
+    }
+
+    /// Quanto avanza l'inquilino in un passo, adesso: nemmeno uno scatto supera la velocità massima.
+    fn pace(&self) -> i16 {
+        #[cfg(feature = "full")]
+        if self.world().dashes {
+            let part = if self.clock < WAIT { STILL } else { DASH };
+            let top = u32::from(fraction(self.size, self.rules.tenant_top_speed));
+            return narrow(((u32::from(self.speed) * part) >> 8).min(top).cast_signed());
+        }
+        narrow(i32::from(self.speed))
     }
 
     /// Il coraggio di un taglio passato a `nearest` dall'inquilino, in 256-esimi: da 1 al massimo.
@@ -249,6 +324,27 @@ impl Game {
     #[must_use]
     pub const fn tenant(&self) -> &Tenant {
         &self.tenant
+    }
+
+    /// Se l'inquilino trema, perché sta per scattare.
+    #[must_use]
+    pub fn trembles(&self) -> bool {
+        #[cfg(feature = "full")]
+        if self.world().dashes {
+            return (WAIT - TREMBLE..WAIT).contains(&self.clock);
+        }
+        false
+    }
+
+    /// Dove non ci sono pareti: da dove uscirà l'inquilino, e da dove rientrerà.
+    #[must_use]
+    pub fn gates(&self) -> Option<(Point, Point)> {
+        #[cfg(feature = "full")]
+        if !self.world().walls {
+            let end = |dir| self.tenant.end(&self.arena, &self.walls, dir).1;
+            return Some((end(self.tenant.heading), end(self.tenant.heading.back())));
+        }
+        None
     }
 
     /// La lama, se sta correndo.
@@ -306,5 +402,7 @@ impl Game {
     }
 }
 
+#[cfg(all(test, feature = "full"))]
+mod full_tests;
 #[cfg(test)]
 mod tests;

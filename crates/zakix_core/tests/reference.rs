@@ -28,3 +28,15 @@ fn given_the_short_reference_game_when_played_then_it_goes_through_more_than_one
 fn given_no_worlds_then_there_is_no_reference_game() {
     assert!(Reference::new(&[]).is_none());
 }
+
+#[cfg(feature = "full")]
+#[test]
+fn given_the_long_reference_game_when_played_then_it_goes_through_every_world_and_leaves_its_fingerprint() {
+    let mut reference = Reference::new(zakix_core::game::WORLDS).unwrap();
+
+    reference.play(zakix_core::reference::LONG_STEPS);
+
+    assert!(reference.game().finished() > 3, "solo {} mondi", reference.game().finished());
+    let value = reference.fingerprint();
+    assert_eq!(value, zakix_core::reference::LONG, "{value:#010x}");
+}

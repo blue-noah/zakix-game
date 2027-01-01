@@ -12,6 +12,12 @@ pub const SEED: u32 = 2_027;
 pub const SHORT_STEPS: u16 = 1_200;
 /// L'impronta di quella breve, nei mondi che ci sono in ogni edizione.
 pub const SHORT: u32 = 0x83E1_3A66;
+/// I passi di quella lunga, che gira tutti i mondi: poco più di cinque minuti.
+#[cfg(feature = "full")]
+pub const LONG_STEPS: u16 = 20_000;
+/// L'impronta di quella lunga.
+#[cfg(feature = "full")]
+pub const LONG: u32 = 0x80A4_1CDB;
 /// Ogni quanti passi il giocatore finto chiede un taglio.
 pub const PAUSE: u16 = 40;
 

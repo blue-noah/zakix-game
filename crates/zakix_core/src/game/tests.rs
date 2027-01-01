@@ -23,7 +23,7 @@ fn finish(game: &mut Game) -> Events {
 fn pin(game: &mut Game, x: i16, y: i16) {
     game.tenant.at = Point::new(x, y);
     let radius = game.tenant.radius;
-    game.tenant.settle(&game.arena, &game.walls, radius, 0);
+    game.tenant.settle(&game.arena, &game.walls, radius, 0, true);
 }
 
 #[test]
@@ -300,7 +300,7 @@ fn given_many_seeds_when_playing_then_the_zoom_never_goes_back_and_the_tenant_is
 
             assert!(game.depth() >= depth);
             let mut measured = *game.tenant();
-            measured.settle(&game.arena, &game.walls, before.radius().min(1), measured.speed());
+            measured.settle(&game.arena, &game.walls, before.radius().min(1), measured.speed(), true);
             assert!(measured.radius() >= 1, "seme {seed}, passo {step}: {game:?}");
         }
         assert!(game.finished() > 3, "seme {seed}: solo {} mondi", game.finished());
