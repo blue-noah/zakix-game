@@ -1,10 +1,10 @@
 # Rapporto della prima notte
 
-Aggiornato alla **tappa 5**, 1° gennaio 2027.
+Aggiornato alla **tappa 6**, 1° gennaio 2027.
 
 ## Che cosa c'è
 
-Il repository, i controlli, la CI e le regole nel core: geometria, lama, inquilino, punti, i tre modi, i quattro mondi, il cursore e le due edizioni. Non c'è ancora niente da giocare.
+Il repository, i controlli, la CI e le regole nel core: geometria, lama, inquilino, punti, i tre modi, i quattro mondi, il cursore, le due edizioni, l'agente e il pilota. Non c'è ancora niente da giocare.
 
 ## Le misure
 
@@ -18,6 +18,27 @@ Il repository, i controlli, la CI e le regole nel core: geometria, lama, inquili
 | Z80: peggiore con il taglio | **305 ms** | 50 ms |
 
 **Lo Z80 non ci arriva**, pur partendo da 26 ms di media e 1,13 s per il taglio. L'impronta è quella giusta. Dove va il tempo è nell'ADR 0011.
+
+## Il bilanciamento
+
+1 000 partite di Tensione per carattere, edizione completa, `make pilot`, 1° gennaio 2027.
+
+| Carattere | Durata | Tagli | Punti | Punti, mediana | ZAKUN! | Mondi | Lama spezzata |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| prudente | 99 s | 105 | 3 475 | 3 227 | 2,4 | 7,5 | 100% |
+| medio | 53 s | 55 | 3 584 | 3 668 | 5,2 | 6,0 | 100% |
+| temerario | 10 s | 10 | 1 246 | 1 005 | 5,8 | 1,3 | 100% |
+
+**Il temerario non vince: fa un terzo dei punti del prudente.** E nessuna partita finisce per il tempo, perché 15 secondi a mondo bastano sempre.
+
+Alzare il premio del coraggio non basta: con ×6 il temerario arriva a 2 158 contro 4 017. Il problema è che la lama spezzata chiude la partita. Prove su una copia, 300 partite per carattere:
+
+| Lama spezzata | Secondi per mondo | Prudente | Medio | Temerario |
+| --- | --- | --- | --- | --- |
+| fine partita | 15 (oggi) | 3 421 | 3 668 | 1 248 |
+| −10 secondi | 5 | 3 157 | 5 580 | 4 312 |
+| **−5 secondi** | **5** | **3 273** | **6 248** | **6 251** |
+| −3 secondi | 5 | 3 329 | 6 686 | 7 660 |
 
 ## Geo3D sul V9968
 
@@ -39,3 +60,4 @@ Lo studio chiesto durante la notte è in `docs/studi/geo3d.md`. In breve: risolv
 
 1. Le regole di `main` (PR obbligatoria, `ci-ok` richiesto) su GitHub non ci sono ancora. Stanno in un repository di configurazione che il piano non nomina, quindi non l'ho toccato. Proposta: aggiungerci `zakix-game` copiando il file di HiraHira.
 2. L'MSX: il taglio dura 0,3 s sullo Z80. Proposta: coprirlo con un'animazione di un terzo di secondo in cui il gioco è fermo, e accettare Geo3D per il disegno quando la cartuccia ce l'ha.
+3. Il bilanciamento: oggi conviene non rischiare. Proposta: in Tensione la lama spezzata costa 5 secondi invece di chiudere la partita, e un mondo ne dà 5 invece di 15. Non l'ho applicata.

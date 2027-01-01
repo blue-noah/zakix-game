@@ -3,5 +3,12 @@
 version = 4
 
 [[package]]
+name = "zakix_agent"
+version = "0.1.0"
+dependencies = [
+ "zakix_core",
+]
+
+[[package]]
 name = "zakix_core"
 version = "0.1.0"

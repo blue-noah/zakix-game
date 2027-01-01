@@ -1,6 +1,6 @@
 # I comandi di Zakix. L'elenco con le spiegazioni è in CLAUDE.md.
 
-.PHONY: check fmt clippy test test-wasm deny mutants
+.PHONY: check fmt clippy test test-wasm deny mutants pilot
 
 # L'edizione completa (ADR 0009). Senza, è quella gratuita: i controlli provano tutte e due.
 FULL := zakix_core/full
@@ -35,3 +35,8 @@ deny:
 SHARD ?= 0/1
 mutants:
 	cargo mutants --package zakix_core --features $(FULL) --no-shuffle --jobs $(or $(JOBS),2) --shard $(SHARD)
+
+# Il pilota gioca da solo e stampa la tabella del bilanciamento (ADR 0013), nell'edizione completa.
+GAMES ?= 1000
+pilot:
+	cargo run --quiet --release --locked --package zakix_agent --features full pilot $(GAMES)
