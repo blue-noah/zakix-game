@@ -18,3 +18,5 @@ Dinoshark (0008) ha mostrato quanto serve: un agente prova le regole a migliaia 
 
 - Il bilanciamento si discute con numeri: durata, tagli, ZAKUN! per partita.
 - Se il prudente fa più punti del temerario, il punteggio è sbagliato.
+- Il pilota prova ogni taglio su una copia della partita, poi sbaglia come una persona: ritardo fino a 0,15 secondi, mira storta di circa 2 gradi. Confronta i caratteri fra loro, non predice una persona.
+- Il JSON è scritto a mano, un oggetto piatto per riga: non serve una dipendenza.

@@ -32,6 +32,7 @@ Nel `Makefile`, da tenere aggiornati qui. Quelli segnati con ○ arrivano con la
 | --- | --- |
 | `make check` | tutto ciò che la CI controlla: fmt, clippy, test con copertura, test in WebAssembly, deny |
 | `make mutants` | mutation testing di core e scena |
+| `make pilot` | il pilota gioca 1 000 partite per carattere e ne fa la tabella |
 | `make play` | ○ il gioco sul Mac |
 | `make web` | ○ la versione web in `web/dist`, servita in locale |
 | `make -C amiga probe probe-stock` | la sonda su A1200 con 68030 e di serie |
