@@ -16,9 +16,11 @@ Lo Z80 non moltiplica. E ogni taglio rimpicciolisce l'arena: con coordinate fiss
 - **L'incontro di un lato con la lama** è `a + (b − a)·u/(u − v)`. Il prodotto non sta in un `i32`: di `u` e `v` conta solo il rapporto, quindi si riducono entrambi a 15 bit. Niente `i64`.
 - **La distanza da ogni lato si aggiorna con una somma.** La velocità di un passo è intera, quindi la somma è esatta finché la direzione non cambia. Si rifà da capo dopo un rimbalzo, un taglio o un cambio di velocità. Un test confronta a ogni passo le somme con il calcolo diretto.
 - **Il raggio del cerchio inscritto** non si cerca: `area / perimetro` non lo supera mai, e basta per non far incastrare l'inquilino.
+- **Per la taglia** quel valore è troppo basso: in un quadrato è la metà del raggio vero, e la taglia sarebbe sempre più piccola di quella del mockup. Si usa il minore fra metà della larghezza minima e `2 · area / perimetro`, che in triangoli, rettangoli e poligoni regolari è il raggio esatto. Costa un giro intorno al poligono.
 - Al massimo 24 lati: il Vuoto parte da 16, e un taglio ne aggiunge al più uno. Un taglio che supererebbe il limite si rifiuta.
 
 ## Conseguenze
 
+- Su 4 000 arene nate da tagli a caso, la taglia è al più 1,13 volte quella esatta e mai più piccola (test `geometry.rs`).
 - I test girano in debug, dove un overflow si ferma: in release passerebbe in silenzio.
 - I vertici nuovi si arrotondano a 1/16: i due pezzi rifanno l'intero a meno di quell'errore, e i test lo ammettono.

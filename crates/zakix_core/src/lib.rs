@@ -10,6 +10,8 @@
 extern crate std;
 
 mod fingerprint;
+pub mod geometry;
+mod number;
 mod random;
 
 pub use fingerprint::Fingerprint;
