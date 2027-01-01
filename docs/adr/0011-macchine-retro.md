@@ -27,10 +27,21 @@ Partita di riferimento, 1 200 passi, 1° gennaio 2027. Il passo «con il taglio�
 
 | Macchina | Impronta | Medio | Peggiore senza taglio | Peggiore con il taglio |
 | --- | --- | --- | --- | --- |
-| A1200 di serie, 68EC020 a 14 MHz, 2 MB Chip, Copperline 1.5.0 | uguale | 0,27 ms | 0,64 ms | 7,5 ms |
-| A1200 con 68030 a 50 MHz e 4 MB Fast, Copperline 1.5.0 | uguale | 0,05 ms | 0,13 ms | 1,5 ms |
+| A1200 di serie, 68EC020 a 14 MHz, 2 MB Chip, Copperline 1.5.0 | uguale | 0,32 ms | 1,6 ms | 11,2 ms |
+| A1200 con 68030 a 50 MHz e 4 MB Fast, Copperline 1.5.0 | uguale | 0,06 ms | 0,29 ms | 2,0 ms |
+| Z80 a 3,58 MHz, openMSX di buppu3 | uguale | **9,3 ms** | **56 ms** | **305 ms** |
 
-I tempi vengono dal timer B del CIA-B, con gli interrupt spenti. Su un Amiga vero non è stato provato niente.
+Sull'Amiga i tempi vengono dal timer B del CIA-B, con gli interrupt spenti. Su un Amiga vero non è stato provato niente.
+
+**Lo Z80 non arriva agli obiettivi.** La prima misura era 26,3 ms di media e 1 129 ms per il taglio peggiore. Con l'impronta invariata sono serviti: una moltiplicazione in assembly (`msx/probe/src/multiply.s`), radice e divisione a 16 bit, e il conto dei passi liberi (ADR 0003). La radice e la divisione bit per bit costano qualcosa all'Amiga, che resta dentro i suoi obiettivi.
+
+Dove va il tempo che resta, con `make -C msx profile`:
+
+- **Il taglio:** un quinto nelle moltiplicazioni, il 13% nelle divisioni, il 9% nelle radici, l'8% nella larghezza minima. Il resto è sparso.
+- **Il rimbalzo:** metà nelle distanze dalle pareti, che si rifanno due volte.
+- **Nella media** pesano il lancio e il taglio: la partita di riferimento ne fa uno ogni 40 passi.
+
+Strade non provate: le tabelle dei quadrati per le moltiplicazioni, e dividere il taglio su più passi, che però cambierebbe una regola.
 
 ## Conseguenze
 

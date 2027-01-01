@@ -1,11 +1,14 @@
 //! L'inquilino: dove sta, dove va, e quanto manca a ogni parete.
 
 use crate::geometry::{Dir, MAX_SIDES, Offset, Point, Polygon, Walls};
-use crate::number::{narrow, reduce, share, wide};
+use crate::number::{divide, low, narrow, reduce, share, wide};
 
 /// Sotto questo coseno, un trentaduesimo, dopo un rimbalzo la direzione si scosta dalla parete: altrimenti,
 /// con la velocità arrotondata all'intero, potrebbe continuare a strisciarci contro.
 const GRAZING: i16 = Dir::ONE / 32;
+
+/// Il conto più lungo di passi liberi: poi si riguarda.
+const MOST_CLEAR_STEPS: u16 = 1_000;
 
 /// L'inquilino dell'arena.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -19,10 +22,10 @@ pub struct Tenant {
     /// Quanto avanza in un passo.
     speed: i16,
     velocity: Offset,
-    /// La distanza del centro da ogni parete, con 14 bit dopo la virgola, e quanto cambia a ogni passo.
-    /// La velocità è intera, quindi la somma è esatta finché la direzione non cambia (ADR 0003).
-    clearances: [i32; MAX_SIDES],
+    /// Quanto cambia a ogni passo la distanza del centro da ogni parete, con 14 bit dopo la virgola.
     drifts: [i32; MAX_SIDES],
+    /// Per quanti passi nessuna parete è raggiungibile: fino ad allora basta spostarsi (ADR 0003).
+    clear_steps: u16,
 }
 
 impl Tenant {
@@ -33,22 +36,22 @@ impl Tenant {
             radius: 0,
             speed: 0,
             velocity: Offset { x: 0, y: 0 },
-            clearances: [0; MAX_SIDES],
             drifts: [0; MAX_SIDES],
+            clear_steps: 0,
         }
     }
 
     /// Lo mette in un'arena nuova, o nella stessa dopo un taglio. Il raggio non supera lo spazio che ha
     /// intorno.
     pub(super) fn settle(&mut self, arena: &Polygon, walls: &Walls, radius: i16, speed: i16) {
-        self.locate(arena, walls);
+        let clearances = self.clearances(arena, walls);
         let mut nearest = i32::from(radius) << 14;
-        for clearance in &self.clearances[..arena.sides()] {
+        for clearance in &clearances[..arena.sides()] {
             nearest = nearest.min(*clearance);
         }
         self.radius = narrow(nearest >> 14);
         self.speed = speed;
-        self.head(walls);
+        self.head(walls, &clearances);
     }
 
     /// Avanza di un passo; dice se è rimbalzato.
@@ -56,42 +59,61 @@ impl Tenant {
     /// Se una parete è più vicina del passo, arriva fino a toccarla e lì cambia direzione: il resto del
     /// passo va perso. Così non esce mai, nemmeno da un angolo stretto.
     pub(super) fn advance(&mut self, arena: &Polygon, walls: &Walls) -> bool {
-        let sides = arena.sides();
-        let limit = i32::from(self.radius) << 14;
-        let mut touched = false;
-        for (clearance, drift) in self.clearances[..sides].iter_mut().zip(&self.drifts) {
-            *clearance += drift;
-            touched |= hits(*clearance, *drift, limit);
-        }
-        if !touched {
+        if self.clear_steps > 0 {
+            self.clear_steps -= 1;
             self.at = self.at + self.velocity;
             return false;
         }
-        let (wall, travel) = self.first_wall(sides, limit);
+        let clearances = self.clearances(arena, walls);
+        let Some((wall, travel)) = self.first_wall(&clearances[..arena.sides()]) else {
+            self.at = self.at + self.velocity;
+            // Le distanze sono di prima del passo: uno di quelli liberi è già andato.
+            self.clear_steps = self.count_clear_steps(&clearances[..arena.sides()]).saturating_sub(1);
+            return false;
+        };
         let partial = |part: i16| narrow(wide(part, travel) / (1 << 14));
         self.at = self.at + Offset { x: partial(self.velocity.x), y: partial(self.velocity.y) };
         self.bounce(walls.normals()[wall]);
-        self.locate(arena, walls);
-        self.head(walls);
+        self.head(walls, &self.clearances(arena, walls));
         true
     }
 
-    /// La parete che tocca per prima, e quale parte del passo ci arriva, con 14 bit dopo la virgola. Le
-    /// distanze sono già quelle di fine passo.
-    fn first_wall(&self, sides: usize, limit: i32) -> (usize, i16) {
-        let (mut wall, mut shortest) = (0, i16::MAX);
-        for index in 0..sides {
-            let (clearance, drift) = (self.clearances[index], self.drifts[index]);
-            if hits(clearance, drift, limit) {
-                let room = (clearance - drift - limit).max(0);
-                let (part, whole) = reduce(room, -drift);
+    /// La parete che tocca per prima in questo passo, e quale parte del passo ci arriva, con 14 bit dopo la
+    /// virgola.
+    fn first_wall(&self, clearances: &[i32]) -> Option<(usize, i16)> {
+        let limit = i32::from(self.radius) << 14;
+        let mut first = None;
+        let mut shortest = i16::MAX;
+        for (index, (clearance, drift)) in clearances.iter().zip(&self.drifts).enumerate() {
+            let room = clearance - limit;
+            if *drift < 0 && room + drift < 0 {
+                let (part, whole) = reduce(room.max(0), -drift);
                 let travel = share(Dir::ONE, part, whole);
                 if travel < shortest {
-                    (wall, shortest) = (index, travel);
+                    shortest = travel;
+                    first = Some((index, travel));
                 }
             }
         }
-        (wall, shortest)
+        first
+    }
+
+    /// Per quanti passi di sicuro non tocca niente. Conta per difetto, con un bit dopo la virgola, che
+    /// basta a tenere in 16 bit qualunque velocità: se ne manca qualcuno, ci si riprova arrivati lì.
+    fn count_clear_steps(&self, clearances: &[i32]) -> u16 {
+        let limit = i32::from(self.radius) << 14;
+        let mut fewest = MOST_CLEAR_STEPS;
+        for (clearance, drift) in clearances.iter().zip(&self.drifts) {
+            let room = ((clearance - limit).max(0) >> 13).unsigned_abs();
+            // Da una parete che si allontana, zero. Uno scorrimento arrotonda verso il basso: di un numero
+            // negativo, il valore assoluto cresce.
+            let pace = low((drift.min(&0) >> 13).unsigned_abs());
+            // Dividere costa: solo se questa parete è più vicina di quelle già viste.
+            if room.max(u32::from(fewest) * u32::from(pace)) != room {
+                fewest = divide(room, pace);
+            }
+        }
+        fewest
     }
 
     fn bounce(&mut self, normal: Dir) {
@@ -103,19 +125,22 @@ impl Tenant {
         }
     }
 
-    /// Misura la distanza da ogni parete.
-    fn locate(&mut self, arena: &Polygon, walls: &Walls) {
-        for (index, normal) in walls.normals().iter().enumerate() {
-            self.clearances[index] = normal.along(self.at - arena.points()[index]);
+    /// La distanza del centro da ogni parete, con 14 bit dopo la virgola.
+    fn clearances(&self, arena: &Polygon, walls: &Walls) -> [i32; MAX_SIDES] {
+        let mut clearances = [0; MAX_SIDES];
+        for ((clearance, normal), corner) in clearances.iter_mut().zip(walls.normals()).zip(arena.points()) {
+            *clearance = normal.along(self.at - *corner);
         }
+        clearances
     }
 
-    /// La velocità, e quanto cambiano le distanze a ogni passo.
-    fn head(&mut self, walls: &Walls) {
+    /// La velocità, quanto cambiano le distanze a ogni passo, e per quanti passi non si tocca niente.
+    fn head(&mut self, walls: &Walls, clearances: &[i32; MAX_SIDES]) {
         self.velocity = self.heading.times(self.speed);
         for (drift, normal) in self.drifts.iter_mut().zip(walls.normals()) {
             *drift = normal.along(self.velocity);
         }
+        self.clear_steps = self.count_clear_steps(&clearances[..walls.normals().len()]);
     }
 
     /// Dov'è.
@@ -141,11 +166,6 @@ impl Tenant {
     pub const fn speed(&self) -> i16 {
         self.speed
     }
-}
-
-/// Se una parete è più vicina del raggio, e ci si va contro.
-fn hits(clearance: i32, drift: i32, limit: i32) -> bool {
-    clearance < limit && drift < 0
 }
 
 #[cfg(test)]
@@ -212,6 +232,7 @@ mod tests {
         let mut arriving = tenant(edge - 2_300, 0, (1, 0), 300);
         let mut alongside = tenant(edge - 1_500, 0, (0, 1), 300);
         alongside.radius = 2_000;
+        alongside.clear_steps = 0;
 
         assert!(!arriving.advance(&square, &walls));
         assert_eq!(arriving.at(), Point::new(edge - 2_000, 0));
@@ -261,21 +282,70 @@ mod tests {
     }
 
     #[test]
-    fn given_a_long_walk_then_the_running_distances_are_the_measured_ones() {
+    fn given_a_long_walk_then_counting_the_clear_steps_changes_nothing() {
         let (square, walls) = arena();
         let mut random = Random::new(5);
-        for _ in 0..20 {
-            let heading = (random.below(200).cast_signed() - 100, random.below(200).cast_signed() + 1);
-            let mut tenant = tenant(0, 0, heading, 2_700);
-            for _ in 0..1_000 {
-                tenant.advance(&square, &walls);
+        for speed in [90, 700, 2_700] {
+            for _ in 0..20 {
+                let heading = (random.below(200).cast_signed() - 100, random.below(200).cast_signed() + 1);
+                let mut tenant = tenant(0, 0, heading, speed);
+                let mut watchful = tenant;
+                for _ in 0..1_000 {
+                    // Questo guarda le pareti a ogni passo.
+                    watchful.clear_steps = 0;
 
-                let mut measured = tenant;
-                measured.locate(&square, &walls);
-                measured.head(&walls);
-                assert_eq!(tenant, measured);
-                let nearest = tenant.clearances[..4].iter().min().unwrap() >> 14;
-                assert!(nearest >= i32::from(tenant.radius()) - 2, "{tenant:?}");
+                    assert_eq!(tenant.advance(&square, &walls), watchful.advance(&square, &walls));
+
+                    assert_eq!((tenant.at, tenant.heading), (watchful.at, watchful.heading));
+                    let nearest = tenant.clearances(&square, &walls)[..4].iter().min().unwrap() >> 14;
+                    assert!(nearest >= i32::from(tenant.radius()) - 2, "{tenant:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn given_a_far_wall_when_counting_then_most_of_the_way_is_clear() {
+        let edge = arena().0.points().iter().map(|corner| corner.x()).max().unwrap();
+        let tenant = tenant(0, 0, (1, 0), 100);
+
+        let way = u16::try_from((edge - 2_000) / 100).unwrap();
+        assert!((way - 1..=way).contains(&tenant.clear_steps), "{} {way}", tenant.clear_steps);
+    }
+
+    #[test]
+    fn given_clear_steps_when_advancing_then_one_is_spent() {
+        let (square, walls) = arena();
+        let mut tenant = tenant(0, 0, (1, 0), 100);
+        tenant.clear_steps = 3;
+
+        tenant.advance(&square, &walls);
+
+        // Non ha guardato le pareti: sarebbero molti di più.
+        assert_eq!(tenant.clear_steps, 2);
+    }
+
+    #[test]
+    fn given_a_wall_alongside_when_counting_then_it_does_not_matter() {
+        let edge = arena().0.points().iter().map(|corner| corner.x()).max().unwrap();
+
+        // Gli sta addosso, ma va parallelo.
+        assert!(tenant(edge - 2_000, 0, (0, 1), 100).clear_steps > 100);
+    }
+
+    #[test]
+    fn given_any_speed_when_counting_then_no_wall_is_within_those_steps() {
+        let (square, walls) = arena();
+        let mut random = Random::new(8);
+        for speed in [1, 3, 50, 272, 9_000] {
+            for _ in 0..200 {
+                let heading = (random.below(200).cast_signed() - 100, random.below(200).cast_signed() + 1);
+                let tenant = tenant(0, 0, heading, speed);
+                let clearances = tenant.clearances(&square, &walls);
+                for (clearance, drift) in clearances[..4].iter().zip(&tenant.drifts) {
+                    let left = clearance + drift * i32::from(tenant.clear_steps);
+                    assert!(*drift >= 0 || left >= i32::from(tenant.radius) << 14, "{tenant:?}");
+                }
             }
         }
     }

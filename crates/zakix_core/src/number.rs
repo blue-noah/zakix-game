@@ -9,20 +9,57 @@ pub(crate) const fn wide(a: i16, b: i16) -> i32 {
 }
 
 /// La radice quadrata, arrotondata per difetto. Bit per bit, senza moltiplicazioni né divisioni.
+///
+/// I primi otto bit del risultato vengono dai 16 alti del numero, e fin lì bastano conti a 16 bit: sullo
+/// Z80 costano meno della metà.
 #[must_use]
 pub(crate) fn root(value: u32) -> u16 {
-    let mut rest = value;
-    let mut found = 0_u32;
-    for step in (0..16).rev() {
-        let bit = 1_u32 << (2 * step);
-        let tried = found + bit;
-        found >>= 1;
+    let (mut ahead, mut behind) = halves(value);
+    let (mut rest, mut found) = (0_u16, 0_u16);
+    for _ in 0..8 {
+        rest = (rest << 2) + (ahead >> 14);
+        ahead <<= 2;
+        found <<= 1;
+        let tried = (found << 1) + 1;
         if rest >= tried {
             rest -= tried;
-            found += bit;
+            found |= 1;
         }
     }
-    low(found)
+    let mut rest = u32::from(rest);
+    for _ in 0..8 {
+        rest = (rest << 2) + u32::from(behind >> 14);
+        behind <<= 2;
+        found <<= 1;
+        let tried = (u32::from(found) << 1) + 1;
+        if rest >= tried {
+            rest -= tried;
+            found |= 1;
+        }
+    }
+    found
+}
+
+/// `value / divisor`, quando il quoziente sta in 16 bit: un bit alla volta, con il resto in 16 bit.
+#[must_use]
+pub(crate) fn divide(value: u32, divisor: u16) -> u16 {
+    let (mut rest, mut bits) = halves(value);
+    for _ in 0..16 {
+        let (doubled, carry) = rest.overflowing_add(rest);
+        rest = doubled + (bits >> 15);
+        bits <<= 1;
+        if carry || rest >= divisor {
+            rest = rest.wrapping_sub(divisor);
+            bits |= 1;
+        }
+    }
+    bits
+}
+
+/// I 16 bit alti e i 16 bassi.
+const fn halves(value: u32) -> (u16, u16) {
+    let [lowest, lower, higher, highest] = value.to_le_bytes();
+    (u16::from_le_bytes([higher, highest]), u16::from_le_bytes([lowest, lower]))
 }
 
 /// I 16 bit bassi.
@@ -42,22 +79,39 @@ pub(crate) fn narrow(value: i32) -> i16 {
 /// Chiede `0 <= part <= whole`.
 #[must_use]
 pub(crate) fn reduce(part: i32, whole: i32) -> (i16, i16) {
-    let shift = 17_u32.saturating_sub(whole.leading_zeros());
-    (narrow(part >> shift), narrow(whole >> shift))
+    let (mut part, mut whole) = (part, whole);
+    // Otto posti in un colpo sono solo byte che cambiano posto.
+    if whole >= 1 << 23 {
+        (part, whole) = (part >> 8, whole >> 8);
+    }
+    while whole > 0x7FFF {
+        (part, whole) = (part >> 1, whole >> 1);
+    }
+    (low(part.cast_unsigned()).cast_signed(), low(whole.cast_unsigned()).cast_signed())
 }
 
 /// `length · part / whole`, arrotondato al più vicino, con `whole` maggiore di zero.
 #[must_use]
 pub(crate) fn share(length: i16, part: i16, whole: i16) -> i16 {
     let product = wide(length, part);
-    let half = i32::from(whole / 2) * product.signum();
-    narrow((product + half) / i32::from(whole))
+    let whole = whole.unsigned_abs();
+    signed(divide(product.unsigned_abs() + u32::from(whole / 2), whole), product.is_negative())
 }
 
-/// Un prodotto con 14 bit dopo la virgola, arrotondato all'intero più vicino.
+/// Un numero con il segno a parte. Il valore sta in 15 bit.
+#[must_use]
+pub(crate) const fn signed(value: u16, negative: bool) -> i16 {
+    let value = value.cast_signed();
+    if negative { -value } else { value }
+}
+
+/// Un prodotto con 14 bit dopo la virgola, arrotondato all'intero più vicino. Il risultato sta in 16 bit,
+/// perché uno dei due fattori è al più 1.
 #[must_use]
 pub(crate) fn round14(value: i32) -> i16 {
-    narrow((value + (1 << 13)) >> 14)
+    // Due raddoppi e si prendono i 16 bit alti: uno scorrimento di 14 allo Z80 costa sette volte tanto.
+    let [.., low, high] = ((value + (1 << 13)) << 2).to_le_bytes();
+    i16::from_le_bytes([low, high])
 }
 
 /// Il logaritmo in base 2, in 256-esimi. Di zero dà zero.
@@ -141,6 +195,17 @@ mod tests {
         for value in (0..70_000).chain((0..60_000).map(|step| u32::MAX - step * 71_000)) {
             assert_eq!(u32::from(root(value)), value.isqrt(), "radice di {value}");
         }
+    }
+
+    #[test]
+    fn given_a_quotient_that_fits_when_dividing_then_it_is_the_exact_one() {
+        let mut random = crate::Random::new(9);
+        for _ in 0..50_000 {
+            let divisor = random.below(0xFFFF) + 1;
+            let value = random.draw() % (u32::from(divisor) << 16);
+            assert_eq!(u32::from(divide(value, divisor)), value / u32::from(divisor), "{value} / {divisor}");
+        }
+        assert_eq!(divide(0xFFFE_FFFF, 0xFFFF), 0xFFFF);
     }
 
     #[test]

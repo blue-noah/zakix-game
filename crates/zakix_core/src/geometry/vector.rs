@@ -2,7 +2,7 @@
 
 use core::ops::{Add, Sub};
 
-use crate::number::{narrow, root, round14, wide};
+use crate::number::{divide, narrow, root, round14, signed, wide};
 
 /// La coordinata più lontana dal centro: 1 023, in sedicesimi. Con questo limite la differenza fra due
 /// coordinate sta in un `i16`, e la somma di due prodotti di differenze in un `i32` (ADR 0003).
@@ -108,7 +108,8 @@ impl Dir {
         let shift = largest.leading_zeros().saturating_sub(1);
         let (x, y) = (offset.x << shift, offset.y << shift);
         let length = root(Offset { x, y }.squared());
-        let scale = |part: i16| narrow((i32::from(part) << 14) / i32::from(length));
+        let scale =
+            |part: i16| signed(divide(u32::from(part.unsigned_abs()) << 14, length), part.is_negative());
         (Self { x: scale(x), y: scale(y) }, length >> shift)
     }
 

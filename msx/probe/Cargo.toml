@@ -1,0 +1,32 @@
+# La prima sonda sullo Z80 (ADR 0011): la partita di riferimento del core, con l'impronta e i tempi. Fuori
+# dal workspace: lo compila rust-z80 (tools/rust-z80.sh) e lo collega il linker di SDCC (msx/Makefile).
+[package]
+name = "zakix_msx_probe"
+description = "La partita di riferimento di Zakix su uno Z80 a 3,58 MHz"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license-file = "../../LICENSE"
+
+[lib]
+crate-type = ["staticlib"]
+
+[dependencies]
+zakix_core = { path = "../../crates/zakix_core" }
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+# Il rustc del Mac non conosce lo Z80.
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_arch, values("z80"))'] }
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+
+[profile.release]
+opt-level = 2
+lto = "fat"
+codegen-units = 1
+# Niente `panic`: rust-z80 ha la strategia nel suo target, e ne rifiuta un'altra.
+debug = false
+
+[workspace]

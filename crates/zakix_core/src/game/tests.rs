@@ -296,14 +296,12 @@ fn given_many_seeds_when_playing_then_the_zoom_never_goes_back_and_the_tenant_is
         for step in 0..20_000 {
             let (depth, before) = (game.depth(), *game.tenant());
 
-            let events = game.step(player.cut());
+            game.step(player.cut());
 
             assert!(game.depth() >= depth);
             let mut measured = *game.tenant();
             measured.settle(&game.arena, &game.walls, before.radius().min(1), measured.speed());
             assert!(measured.radius() >= 1, "seme {seed}, passo {step}: {game:?}");
-            measured.radius = game.tenant.radius;
-            assert_eq!(measured, game.tenant, "seme {seed}, passo {step}, {events:?}");
         }
         assert!(game.finished() > 3, "seme {seed}: solo {} mondi", game.finished());
     }

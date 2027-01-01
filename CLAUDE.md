@@ -35,4 +35,5 @@ Nel `Makefile`, da tenere aggiornati qui. Quelli segnati con ○ arrivano con la
 | `make play` | ○ il gioco sul Mac |
 | `make web` | ○ la versione web in `web/dist`, servita in locale |
 | `make -C amiga probe probe-stock` | la sonda su A1200 con 68030 e di serie |
-| `make -C msx core-check` | ○ la sonda sullo Z80 |
+| `make -C msx core-check` | la sonda sullo Z80 |
+| `make -C msx profile` | dove va il tempo sullo Z80; `KIND` sceglie i passi |
