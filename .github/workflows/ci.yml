@@ -115,6 +115,12 @@ jobs:
           tool: cargo-llvm-cov
       - name: Tests with coverage
         run: make test
+      - name: Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - name: The same rules in WebAssembly
+        run: make test-wasm
 
   # Nessun mutante vivo nelle regole (ADR 0007), in quattro parti insieme.
   mutants:

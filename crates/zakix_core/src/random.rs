@@ -5,10 +5,12 @@
 pub struct Random(u32);
 
 impl Random {
-    /// Un generatore dal seme dato. Da zero non uscirebbe mai: al suo posto si usa un altro numero.
+    /// Un generatore dal seme dato. Il seme si rimescola, perché due giorni di fila non comincino quasi
+    /// uguali; da zero il generatore non uscirebbe mai, e al suo posto si usa un altro numero.
     #[must_use]
     pub const fn new(seed: u32) -> Self {
-        Self(if seed == 0 { 0x9E37_79B9 } else { seed })
+        let mixed = seed.wrapping_mul(0x9E37_79B1);
+        Self(if mixed == 0 { 0x9E37_79B9 } else { mixed })
     }
 
     /// Il prossimo numero a 32 bit.
@@ -34,7 +36,7 @@ mod tests {
 
     #[test]
     fn given_a_seed_when_drawing_then_the_sequence_is_marsaglias() {
-        let mut random = Random::new(1);
+        let mut random = Random(1);
 
         assert_eq!([random.draw(), random.draw(), random.draw()], [270_369, 67_634_689, 2_647_435_461]);
     }
@@ -44,6 +46,13 @@ mod tests {
         let mut random = Random::new(0);
 
         assert_ne!(random.draw(), random.draw());
+    }
+
+    #[test]
+    fn given_two_days_in_a_row_when_drawing_then_they_do_not_look_alike() {
+        let first = |seed| Random::new(seed).below(1_000);
+
+        assert_eq!([first(20_270_101), first(20_270_102), first(20_270_103)], [694, 774, 426]);
     }
 
     #[test]
