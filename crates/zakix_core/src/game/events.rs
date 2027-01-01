@@ -20,6 +20,8 @@ pub enum Event {
     NewWorld = 1 << 6,
     /// La partita è finita.
     Over = 1 << 7,
+    /// L'inquilino è uscito, ed è rientrato dall'altra parte.
+    Crossed = 1 << 8,
 }
 
 /// Le cose successe in un passo.

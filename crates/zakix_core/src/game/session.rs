@@ -13,6 +13,15 @@ pub enum Mode {
     Flow,
 }
 
+/// Con che cosa si è dato un taglio: la sfida del giorno ha due tabelle (ADR 0004).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Hand {
+    /// Joystick, tastiera o gamepad, con il cursore sul bordo.
+    Cursor,
+    /// Dito o mouse. Basta un taglio così, e la partita conta qui: si mira meglio.
+    Pointer,
+}
+
 /// Una partita in un modo di gioco.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Session {
@@ -21,6 +30,7 @@ pub struct Session {
     left: u16,
     score: u32,
     cuts: u16,
+    hand: Hand,
     started: bool,
     over: bool,
 }
@@ -34,7 +44,16 @@ impl Session {
     pub fn new(rules: Rules, mode: Mode, seed: u32) -> Result<Self, RulesError> {
         let worlds = if mode == Mode::Daily { FREE } else { WORLDS };
         let game = Game::new(rules, worlds, seed)?;
-        Ok(Self { game, mode, left: rules.time, score: 0, cuts: 0, started: false, over: false })
+        Ok(Self {
+            game,
+            mode,
+            left: rules.time,
+            score: 0,
+            cuts: 0,
+            hand: Hand::Cursor,
+            started: false,
+            over: false,
+        })
     }
 
     /// Il seme di un giorno: la data UTC come numero, anno, mese e giorno.
@@ -43,13 +62,18 @@ impl Session {
         year as u32 * 10_000 + month as u32 * 100 + day as u32
     }
 
-    /// Avanza di un passo. A partita finita non succede più niente.
-    pub fn step(&mut self, cut: Option<Cut>) -> Events {
+    /// Avanza di un passo; `hand` dice da dove viene il taglio. A partita finita non succede più niente.
+    pub fn step(&mut self, cut: Option<Cut>, hand: Hand) -> Events {
         if self.over {
             return Events::NONE;
         }
         let mut events = self.game.step(cut);
-        self.started |= events.has(Event::Launched);
+        if events.has(Event::Launched) {
+            self.started = true;
+            if hand == Hand::Pointer {
+                self.hand = hand;
+            }
+        }
         if let (true, Some(slice)) = (events.has(Event::Cut), self.game.slice()) {
             self.score = self.score.saturating_add(u32::from(slice.points));
             self.cuts = self.cuts.saturating_add(1);
@@ -103,6 +127,12 @@ impl Session {
         self.cuts
     }
 
+    /// In quale tabella va la partita.
+    #[must_use]
+    pub const fn hand(&self) -> Hand {
+        self.hand
+    }
+
     /// Se il primo taglio è partito, e con lui il tempo.
     #[must_use]
     pub const fn started(&self) -> bool {
@@ -138,7 +168,10 @@ mod tests {
     }
 
     fn until(session: &mut Session, wanted: Event) -> Events {
-        (0..4_000).map(|_| session.step(None)).find(|events| events.has(wanted)).expect("prima o poi succede")
+        (0..4_000)
+            .map(|_| session.step(None, Hand::Cursor))
+            .find(|events| events.has(wanted))
+            .expect("prima o poi succede")
     }
 
     #[test]
@@ -152,16 +185,16 @@ mod tests {
     fn given_tension_then_the_time_starts_with_the_first_cut() {
         let mut session = session(Mode::Tension);
         for _ in 0..100 {
-            session.step(None);
+            session.step(None, Hand::Cursor);
         }
         assert_eq!((session.left(), session.seconds(), session.started()), (3_600, 60, false));
         assert_eq!((session.mode(), session.score(), session.cuts()), (Mode::Tension, 0, 0));
 
         session = self::session(Mode::Tension);
-        session.step(Some(safe()));
+        session.step(Some(safe()), Hand::Cursor);
         assert_eq!((session.left(), session.seconds(), session.started()), (3_599, 60, true));
         for _ in 0..59 {
-            session.step(None);
+            session.step(None, Hand::Cursor);
         }
         assert_eq!((session.left(), session.seconds()), (3_540, 59));
     }
@@ -169,14 +202,14 @@ mod tests {
     #[test]
     fn given_a_finished_cut_then_its_points_and_the_cut_are_counted() {
         let mut session = session(Mode::Tension);
-        session.step(Some(safe()));
+        session.step(Some(safe()), Hand::Cursor);
 
         until(&mut session, Event::Cut);
 
         let points = session.game().slice().unwrap().points;
         assert!(points > 0);
         assert_eq!((session.score(), session.cuts()), (u32::from(points), 1));
-        session.step(None);
+        session.step(None, Hand::Cursor);
         assert_eq!((session.score(), session.cuts()), (u32::from(points), 1));
     }
 
@@ -184,13 +217,13 @@ mod tests {
     fn given_tension_when_the_time_runs_out_then_the_game_is_over_and_nothing_happens_any_more() {
         for mode in [Mode::Tension, Mode::Daily] {
             let mut session = session(mode);
-            session.step(Some(safe()));
+            session.step(Some(safe()), Hand::Cursor);
 
             until(&mut session, Event::Over);
 
             assert!(session.over() && session.left() == 0);
             let end = session;
-            assert_eq!(session.step(Some(safe())), Events::NONE);
+            assert_eq!(session.step(Some(safe()), Hand::Cursor), Events::NONE);
             assert_eq!(session, end);
         }
     }
@@ -199,7 +232,7 @@ mod tests {
     fn given_tension_when_the_blade_breaks_then_the_game_is_over() {
         let mut session = session(Mode::Tension);
         let cut = reckless(&session);
-        session.step(Some(cut));
+        session.step(Some(cut), Hand::Cursor);
 
         let events = until(&mut session, Event::Broken);
 
@@ -210,7 +243,7 @@ mod tests {
     fn given_flow_when_the_blade_breaks_then_only_the_cut_is_lost_and_time_does_not_pass() {
         let mut session = session(Mode::Flow);
         let cut = reckless(&session);
-        session.step(Some(cut));
+        session.step(Some(cut), Hand::Cursor);
 
         let events = until(&mut session, Event::Broken);
 
@@ -223,15 +256,29 @@ mod tests {
         for (mode, left) in [(Mode::Tension, 900), (Mode::Flow, 0)] {
             let rules = Rules { goal: 1, ..Rules::default() };
             let mut session = Session::new(rules, mode, 2_027).unwrap();
-            session.step(Some(safe()));
-            let mut steps = 1;
-            while !session.step(None).has(Event::NewWorld) {
-                steps += 1;
-            }
+            session.step(Some(safe()), Hand::Cursor);
+            let steps = (2..3_000).find(|_| session.step(None, Hand::Cursor).has(Event::NewWorld)).unwrap();
 
-            let passed = if mode == Mode::Flow { 0 } else { steps + 1 };
+            let passed = if mode == Mode::Flow { 0 } else { steps };
             assert_eq!(session.left(), 3_600 + left - passed);
         }
+    }
+
+    #[test]
+    fn given_one_cut_with_the_pointer_then_the_game_counts_as_a_pointer_one() {
+        let mut session = session(Mode::Daily);
+        // Non basta toccare lo schermo: il taglio deve partire.
+        session.step(None, Hand::Pointer);
+        session.step(Some(safe()), Hand::Cursor);
+        assert_eq!(session.hand(), Hand::Cursor);
+        until(&mut session, Event::Cut);
+
+        session.step(Some(safe()), Hand::Pointer);
+        assert_eq!(session.hand(), Hand::Pointer);
+        until(&mut session, Event::Cut);
+        session.step(Some(safe()), Hand::Cursor);
+
+        assert_eq!(session.hand(), Hand::Pointer);
     }
 
     #[test]
@@ -255,7 +302,7 @@ mod tests {
             let mut player = Reference::new(FREE).unwrap();
             let (mut score, mut cuts) = (0, 0);
             for _ in 0..20_000 {
-                if session.step(player.cut()).has(Event::Cut) {
+                if session.step(player.cut(), Hand::Cursor).has(Event::Cut) {
                     score += u32::from(session.game().slice().unwrap().points);
                     cuts += 1;
                 }

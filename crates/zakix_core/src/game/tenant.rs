@@ -7,6 +7,11 @@ use crate::number::{divide, low, narrow, reduce, share, wide};
 /// con la velocità arrotondata all'intero, potrebbe continuare a strisciarci contro.
 const GRAZING: i16 = Dir::ONE / 32;
 
+/// Il seno di 14°: nel vuoto si rientra almeno così inclinati, e una delle due rotazioni ci riesce sempre.
+/// Altrimenti vicino a un angolo uscirebbe e rientrerebbe a ogni passo.
+#[cfg(feature = "full")]
+const STEEP: i16 = 3_963;
+
 /// Il conto più lungo di passi liberi: poi si riguarda.
 const MOST_CLEAR_STEPS: u16 = 1_000;
 
@@ -19,6 +24,8 @@ pub struct Tenant {
     pub(super) heading: Dir,
     /// Quanto è grande.
     pub(super) radius: i16,
+    /// Se le pareti lo fermano, e quindi il corpo sta tutto dentro.
+    solid: bool,
     /// Quanto avanza in un passo.
     speed: i16,
     velocity: Offset,
@@ -34,6 +41,7 @@ impl Tenant {
             at: Point::ORIGIN,
             heading,
             radius: 0,
+            solid: true,
             speed: 0,
             velocity: Offset { x: 0, y: 0 },
             drifts: [0; MAX_SIDES],
@@ -41,47 +49,97 @@ impl Tenant {
         }
     }
 
-    /// Lo mette in un'arena nuova, o nella stessa dopo un taglio. Il raggio non supera lo spazio che ha
-    /// intorno.
-    pub(super) fn settle(&mut self, arena: &Polygon, walls: &Walls, radius: i16, speed: i16) {
+    /// Lo mette in un'arena nuova, o nella stessa dopo un taglio. Se le pareti lo fermano, il raggio non
+    /// supera lo spazio che ha intorno.
+    pub(super) fn settle(&mut self, arena: &Polygon, walls: &Walls, radius: i16, speed: i16, solid: bool) {
+        self.solid = solid;
         let clearances = self.clearances(arena, walls);
         let mut nearest = i32::from(radius) << 14;
-        for clearance in &clearances[..arena.sides()] {
-            nearest = nearest.min(*clearance);
+        if solid {
+            for clearance in &clearances[..arena.sides()] {
+                nearest = nearest.min(*clearance);
+            }
         }
         self.radius = narrow(nearest >> 14);
         self.speed = speed;
         self.head(walls, &clearances);
     }
 
-    /// Avanza di un passo; dice se è rimbalzato.
+    /// Avanza di un passo; dice quale parete ha raggiunto.
     ///
     /// Se una parete è più vicina del passo, arriva fino a toccarla e lì cambia direzione: il resto del
     /// passo va perso. Così non esce mai, nemmeno da un angolo stretto.
-    pub(super) fn advance(&mut self, arena: &Polygon, walls: &Walls) -> bool {
+    pub(super) fn advance(&mut self, arena: &Polygon, walls: &Walls) -> Option<usize> {
         if self.clear_steps > 0 {
             self.clear_steps -= 1;
             self.at = self.at + self.velocity;
-            return false;
+            return None;
         }
         let clearances = self.clearances(arena, walls);
         let Some((wall, travel)) = self.first_wall(&clearances[..arena.sides()]) else {
             self.at = self.at + self.velocity;
             // Le distanze sono di prima del passo: uno di quelli liberi è già andato.
             self.clear_steps = self.count_clear_steps(&clearances[..arena.sides()]).saturating_sub(1);
-            return false;
+            return None;
         };
         let partial = |part: i16| narrow(wide(part, travel) / (1 << 14));
         self.at = self.at + Offset { x: partial(self.velocity.x), y: partial(self.velocity.y) };
-        self.bounce(walls.normals()[wall]);
+        Some(wall)
+    }
+
+    /// Rimbalza sulla parete che ha raggiunto.
+    pub(super) fn bounce(&mut self, arena: &Polygon, walls: &Walls, wall: usize) {
+        self.turn_back(walls.normals()[wall]);
         self.head(walls, &self.clearances(arena, walls));
-        true
+    }
+
+    /// Cambia velocità.
+    #[cfg(feature = "full")]
+    pub(super) fn hurry(&mut self, arena: &Polygon, walls: &Walls, speed: i16) {
+        self.speed = speed;
+        self.head(walls, &self.clearances(arena, walls));
+    }
+
+    /// Rientra dal capo opposto della sua traiettoria, girato di `turn`; dall'altra parte, se così
+    /// resterebbe lungo il bordo.
+    #[cfg(feature = "full")]
+    pub(super) fn cross(&mut self, arena: &Polygon, walls: &Walls, turn: Dir) {
+        let (wall, entry) = self.end(arena, walls, self.heading.back());
+        self.at = entry;
+        let normal = walls.normals()[wall];
+        let turned = self.heading.turned(turn);
+        self.heading = if turned.cosine(normal).max(STEEP) == STEEP {
+            self.heading.turned(turn.mirrored())
+        } else {
+            turned
+        };
+        self.head(walls, &self.clearances(arena, walls));
+    }
+
+    /// La parete che si trova andando in una direzione, e in che punto.
+    #[cfg(feature = "full")]
+    pub(super) fn end(&self, arena: &Polygon, walls: &Walls, toward: Dir) -> (usize, Point) {
+        let clearances = self.clearances(arena, walls);
+        let (mut wall, mut shortest) = (0, u16::MAX);
+        for (index, (normal, clearance)) in walls.normals().iter().zip(&clearances).enumerate() {
+            let closing = toward.cosine(*normal).min(0).unsigned_abs();
+            if closing > 0 {
+                let distance = clearance.max(&0).unsigned_abs() / u32::from(closing);
+                let distance = low(distance.min(0xFFFF));
+                if distance.min(shortest) != shortest {
+                    (wall, shortest) = (index, distance);
+                }
+            }
+        }
+        // In due metà, che stanno in 16 bit.
+        let half = toward.times((shortest / 2).cast_signed());
+        (wall, self.at + half + half)
     }
 
     /// La parete che tocca per prima in questo passo, e quale parte del passo ci arriva, con 14 bit dopo la
     /// virgola.
     fn first_wall(&self, clearances: &[i32]) -> Option<(usize, i16)> {
-        let limit = i32::from(self.radius) << 14;
+        let limit = self.limit();
         let mut first = None;
         let mut shortest = i16::MAX;
         for (index, (clearance, drift)) in clearances.iter().zip(&self.drifts).enumerate() {
@@ -98,10 +156,15 @@ impl Tenant {
         first
     }
 
+    /// Quanto il centro può avvicinarsi a una parete, con 14 bit dopo la virgola.
+    fn limit(&self) -> i32 {
+        if self.solid { i32::from(self.radius) << 14 } else { 0 }
+    }
+
     /// Per quanti passi di sicuro non tocca niente. Conta per difetto, con un bit dopo la virgola, che
     /// basta a tenere in 16 bit qualunque velocità: se ne manca qualcuno, ci si riprova arrivati lì.
     fn count_clear_steps(&self, clearances: &[i32]) -> u16 {
-        let limit = i32::from(self.radius) << 14;
+        let limit = self.limit();
         let mut fewest = MOST_CLEAR_STEPS;
         for (clearance, drift) in clearances.iter().zip(&self.drifts) {
             let room = ((clearance - limit).max(0) >> 13).unsigned_abs();
@@ -116,7 +179,7 @@ impl Tenant {
         fewest
     }
 
-    fn bounce(&mut self, normal: Dir) {
+    fn turn_back(&mut self, normal: Dir) {
         if self.heading.cosine(normal).is_negative() {
             self.heading = self.heading.bounced(normal);
         }
@@ -179,11 +242,20 @@ mod tests {
         (square, square.walls())
     }
 
+    /// Un passo, con il rimbalzo.
+    fn walk(tenant: &mut Tenant, square: &Polygon, walls: &Walls) -> bool {
+        let wall = tenant.advance(square, walls);
+        if let Some(wall) = wall {
+            tenant.bounce(square, walls, wall);
+        }
+        wall.is_some()
+    }
+
     fn tenant(x: i16, y: i16, heading: (i16, i16), speed: i16) -> Tenant {
         let (square, walls) = arena();
         let mut tenant = Tenant::new(Dir::toward(Offset { x: heading.0, y: heading.1 }).0);
         tenant.at = Point::new(x, y);
-        tenant.settle(&square, &walls, 2_000, speed);
+        tenant.settle(&square, &walls, 2_000, speed, true);
         tenant
     }
 
@@ -192,7 +264,7 @@ mod tests {
         let (square, walls) = arena();
         let mut tenant = tenant(0, 0, (3, 4), 300);
 
-        assert!(!tenant.advance(&square, &walls));
+        assert!(!walk(&mut tenant, &square, &walls));
 
         assert_eq!(tenant.at(), Point::new(180, 240));
         assert_eq!((tenant.radius(), tenant.speed()), (2_000, 300));
@@ -204,11 +276,11 @@ mod tests {
         let right = square.points().iter().map(|corner| corner.x()).max().unwrap();
         let mut tenant = tenant(right - 2_100, 0, (1, 0), 300);
 
-        assert!(tenant.advance(&square, &walls));
+        assert!(walk(&mut tenant, &square, &walls));
 
         assert!((right - 2_002..=right - 2_000).contains(&tenant.at().x()), "{:?}", tenant.at());
         assert!(tenant.heading().x() < -16_380);
-        assert!(!tenant.advance(&square, &walls));
+        assert!(!walk(&mut tenant, &square, &walls));
     }
 
     #[test]
@@ -218,7 +290,7 @@ mod tests {
         for (x, y, turned) in [(50, 200, (-1, 1)), (200, 50, (1, -1))] {
             let mut tenant = tenant(edge - 2_000 - x, edge - 2_000 - y, (1, 1), 400);
 
-            assert!(tenant.advance(&square, &walls));
+            assert!(walk(&mut tenant, &square, &walls));
 
             let heading = tenant.heading();
             assert_eq!((heading.x().signum(), heading.y().signum()), turned);
@@ -234,10 +306,10 @@ mod tests {
         alongside.radius = 2_000;
         alongside.clear_steps = 0;
 
-        assert!(!arriving.advance(&square, &walls));
+        assert!(!walk(&mut arriving, &square, &walls));
         assert_eq!(arriving.at(), Point::new(edge - 2_000, 0));
-        assert!(!alongside.advance(&square, &walls));
-        assert!(arriving.advance(&square, &walls));
+        assert!(!walk(&mut alongside, &square, &walls));
+        assert!(walk(&mut arriving, &square, &walls));
     }
 
     #[test]
@@ -246,7 +318,7 @@ mod tests {
         let edge = square.points().iter().map(|corner| corner.x()).max().unwrap();
         let mut tenant = tenant(edge - 2_100, edge - 2_100, (1, 1), 400);
 
-        assert!(tenant.advance(&square, &walls));
+        assert!(walk(&mut tenant, &square, &walls));
 
         let first = walls.normals().iter().find(|wall| wall.x() < -16_000 || wall.y() < -16_000).unwrap();
         assert!(first.cosine(tenant.heading()) > 0, "{first:?} {:?}", tenant.heading());
@@ -259,17 +331,17 @@ mod tests {
         for across in [-3, 3, -400] {
             let mut tenant = tenant(0, 0, (across, 16_000), 300);
 
-            tenant.bounce(wall);
+            tenant.turn_back(wall);
 
             assert!((505..940).contains(&tenant.heading().cosine(wall)), "{across}: {:?}", tenant.heading());
         }
         let mut leaving = tenant(0, 0, (600, 16_000), 300);
         let before = leaving;
-        leaving.bounce(wall);
+        leaving.turn_back(wall);
         assert_eq!(leaving, before);
         // Proprio sulla soglia non si tocca.
         leaving.heading = Dir::raw(GRAZING, 16_376);
-        leaving.bounce(wall);
+        leaving.turn_back(wall);
         assert_eq!(leaving.heading, Dir::raw(GRAZING, 16_376));
     }
 
@@ -294,7 +366,7 @@ mod tests {
                     // Questo guarda le pareti a ogni passo.
                     watchful.clear_steps = 0;
 
-                    assert_eq!(tenant.advance(&square, &walls), watchful.advance(&square, &walls));
+                    assert_eq!(walk(&mut tenant, &square, &walls), walk(&mut watchful, &square, &walls));
 
                     assert_eq!((tenant.at, tenant.heading), (watchful.at, watchful.heading));
                     let nearest = tenant.clearances(&square, &walls)[..4].iter().min().unwrap() >> 14;
@@ -319,7 +391,7 @@ mod tests {
         let mut tenant = tenant(0, 0, (1, 0), 100);
         tenant.clear_steps = 3;
 
-        tenant.advance(&square, &walls);
+        assert_eq!(tenant.advance(&square, &walls), None);
 
         // Non ha guardato le pareti: sarebbero molti di più.
         assert_eq!(tenant.clear_steps, 2);
@@ -347,6 +419,19 @@ mod tests {
                     assert!(*drift >= 0 || left >= i32::from(tenant.radius) << 14, "{tenant:?}");
                 }
             }
+        }
+    }
+
+    #[cfg(feature = "full")]
+    #[test]
+    fn given_a_way_almost_along_a_wall_when_looking_for_its_end_then_that_wall_is_not_it() {
+        let (square, walls) = arena();
+        let edge = square.points().iter().map(|corner| corner.x()).max().unwrap();
+        for slope in 0..300 {
+            let (wall, end) = tenant(0, 0, (1, 0), 300).end(&square, &walls, Dir::raw(16_384, -slope));
+
+            assert!(walls.normals()[wall].x() < -16_380, "{slope}: {wall}");
+            assert!(end.x().abs_diff(edge) <= 2, "{slope}: {end:?}");
         }
     }
 }

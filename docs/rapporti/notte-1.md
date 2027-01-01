@@ -1,10 +1,10 @@
 # Rapporto della prima notte
 
-Aggiornato alla **tappa 4**, 1° gennaio 2027.
+Aggiornato alla **tappa 5**, 1° gennaio 2027.
 
 ## Che cosa c'è
 
-Il repository, i controlli, la CI e le regole nel core: geometria, lama, inquilino, punti, i tre modi, Carta e Legno. Non c'è ancora niente da giocare.
+Il repository, i controlli, la CI e le regole nel core: geometria, lama, inquilino, punti, i tre modi, i quattro mondi, il cursore e le due edizioni. Non c'è ancora niente da giocare.
 
 ## Le misure
 
@@ -30,6 +30,10 @@ Lo studio chiesto durante la notte è in `docs/studi/geo3d.md`. In breve: risolv
 - Legno è arrivato con la tappa 2 invece che con la 5: la partita di riferimento breve passa al secondo mondo, e aggiungerlo dopo ne avrebbe cambiato l'impronta.
 - Il core in WebAssembly si prova con WASI e Node: le stesse prove del Mac, senza una riga di `unsafe`.
 - La scansione dei segreti su GitHub l'ho accesa io: è gratuita sui repository pubblici.
+- L'edizione completa è la feature `full` di `zakix_core`. I controlli provano tutte e due le edizioni.
+- Nel Vuoto, vicino a un angolo, l'inquilino usciva e rientrava anche 9 volte di fila. Ora rientra sempre con almeno 15° dal bordo, e non succede più di due volte.
+- Nell'Erba nemmeno lo scatto supera la velocità massima di 5 S al secondo.
+- Il cursore ricontrolla il taglio a ogni passo mentre si inclina: sullo Z80 non è misurato, e con questi tempi sarà da alleggerire.
 
 ## Domande
 

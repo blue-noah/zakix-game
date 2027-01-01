@@ -53,7 +53,7 @@ Ogni mondo fa una domanda diversa. La regola sta nel materiale, perché la forma
 | 1 | **Carta** | esagono | nessuna | impari | gratuita |
 | 2 | **Legno** | quadrato | la lama va da 0,5 a 1,7 volte, secondo \|cos\| dell'angolo con le venature | in che direzione? | gratuita |
 | 3 | **Erba** | pentagono | ciclo di 1,9 s: 1,1 s quasi fermo (×0,18), poi 0,8 s di scatto (×2). Trema negli ultimi 0,35 s di attesa | quando? | completa |
-| 4 | **Vuoto** | cerchio di 16 lati | niente pareti: esce e rientra dal capo opposto della sua traiettoria, deviando di un angolo fra 15° e 40°. Due anelli dicono dove | dove? | completa |
+| 4 | **Vuoto** | cerchio di 16 lati | niente pareti: esce e rientra dal capo opposto della sua traiettoria, deviando di un angolo fra 15° e 40°, da una parte a caso; dall'altra, se resterebbe lungo il bordo. Due anelli dicono dove | dove? | completa |
 
 Dopo l'ultimo si ricomincia dal primo, più in fretta. Metallo (la lama attira l'inquilino) e Acqua (la corrente lo trascina) vengono dopo: il mockup li ha già, il gioco no.
 

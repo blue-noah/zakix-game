@@ -9,3 +9,7 @@ rust-version.workspace = true
 
 [lints]
 workspace = true
+
+[features]
+# L'edizione completa, con i mondi a pagamento (ADR 0009). Chi la dimentica ha quella gratuita.
+full = []
