@@ -1,0 +1,18 @@
+[package]
+name = "zakix_scene"
+description = "Che cosa si vede: una lista di disegno a 16 colori, uguale su ogni macchina (ADR 0005)"
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+zakix_core = { path = "../zakix_core" }
+
+[features]
+# L'edizione completa (ADR 0009): qui sono i colori, i nomi e i disegni dei mondi a pagamento.
+full = ["zakix_core/full"]
+
+[lints]
+workspace = true

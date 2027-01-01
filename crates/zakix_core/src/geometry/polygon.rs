@@ -300,6 +300,13 @@ impl Fit {
         round14(wide(length << self.doublings, self.factor))
     }
 
+    /// Come tornare indietro, per far vedere lo zoom: il punto che è finito al centro, e quanto misurava
+    /// prima ciò che adesso misura 1, con 14 bit dopo la virgola.
+    #[must_use]
+    pub fn undo(self) -> (Point, i16) {
+        (self.center, divide(1 << (28 - u32::from(self.doublings)), self.factor.unsigned_abs()).cast_signed())
+    }
+
     /// Di quanto ingrandisce: log₂, in 256-esimi.
     #[must_use]
     pub fn zoom(self) -> i16 {
@@ -310,6 +317,20 @@ impl Fit {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn given_a_fit_when_undoing_it_then_every_point_goes_back_where_it_was() {
+        for (side, corner) in [(16_000, 100), (5_000, -3_000), (900, 7_000)] {
+            let small = polygon(&[(corner, 50), (corner + side / 4, 50), (corner, 50 + side / 2)]);
+            let (center, shrink) = small.fit().undo();
+
+            for (old, new) in small.points().iter().zip(small.fitted(small.fit()).points()) {
+                let length = |length: i16| round14(wide(length, shrink));
+                let back = center + Offset { x: length(new.x()), y: length(new.y()) };
+                assert!((back - *old).squared() <= 2 * 2 * 2, "{old:?} {back:?}");
+            }
+        }
+    }
 
     fn polygon(corners: &[(i16, i16)]) -> Polygon {
         let mut polygon = Polygon::EMPTY;

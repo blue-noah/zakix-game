@@ -18,3 +18,4 @@ Si aggiungono, non si cancellano: una decisione superata resta, con il collegame
 | [0012](0012-gioco-e-sito-separati.md) | Il gioco e il sito in due repository | Accettata |
 | [0013](0013-interfaccia-per-agenti.md) | Un agente può giocare | Accettata |
 | [0014](0014-sfida-del-giorno.md) | La sfida del giorno e i record | Accettata |
+| [0015](0015-sedici-colori-per-quadro.md) | Sedici colori per quadro, e lettere già tagliate | Accettata |
