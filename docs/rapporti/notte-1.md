@@ -1,10 +1,18 @@
 # Rapporto della prima notte
 
-Aggiornato alla **tappa 2**, 1° gennaio 2027.
+Aggiornato alla **tappa 3**, 1° gennaio 2027.
 
 ## Che cosa c'è
 
 Il repository, i controlli, la CI e le regole nel core: geometria, lama, inquilino, punti, i tre modi, Carta e Legno. Non c'è ancora niente da giocare.
+
+## Le misure
+
+| Che cosa | Misura | Obiettivo |
+| --- | --- | --- |
+| A1200 di serie: passo medio | 0,27 ms | 2 ms |
+| A1200 di serie: peggiore senza taglio | 0,64 ms | 4 ms |
+| A1200 di serie: peggiore con il taglio | 7,5 ms | 20 ms |
 
 ## Le scelte fatte
 

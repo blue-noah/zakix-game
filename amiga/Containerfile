@@ -1,0 +1,9 @@
+# L'assemblatore e il collegatore GNU per m68k: riuniscono gli oggetti ELF in uno solo. Il passo da ELF a
+# Hunk, il formato di AmigaDOS, lo fa vlink, nell'immagine amiga-gcc del Makefile.
+FROM docker.io/library/debian:trixie-slim
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends binutils-m68k-linux-gnu \
+ && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /work
