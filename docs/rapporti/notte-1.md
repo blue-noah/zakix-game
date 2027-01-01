@@ -1,10 +1,10 @@
 # Rapporto della prima notte
 
-Aggiornato alla **tappa 7**, 2 gennaio 2027.
+Aggiornato alla **tappa 8**, 2 gennaio 2027.
 
 ## Che cosa c'è
 
-Il repository, i controlli, la CI e le regole nel core: geometria, lama, inquilino, punti, i tre modi, i quattro mondi, il cursore, le due edizioni, l'agente, il pilota e la scena. Non c'è ancora niente da giocare, ma `make snapshot` salva come si vedrà.
+Il repository, i controlli, la CI e le regole nel core: geometria, lama, inquilino, punti, i tre modi, i quattro mondi, il cursore, le due edizioni, l'agente, il pilota, la scena e **il gioco nel browser**, edizione gratuita. Si prova con `make serve`, poi http://127.0.0.1:8080/play/.
 
 ## Le misure
 
@@ -16,6 +16,7 @@ Il repository, i controlli, la CI e le regole nel core: geometria, lama, inquili
 | Z80: passo medio | **9,3 ms** | 4 ms |
 | Z80: peggiore senza taglio | **56 ms** | 8 ms |
 | Z80: peggiore con il taglio | **305 ms** | 50 ms |
+| Versione web, in brotli | 55 KB | 150 KB |
 
 **Lo Z80 non ci arriva**, pur partendo da 26 ms di media e 1,13 s per il taglio. L'impronta è quella giusta. Dove va il tempo è nell'ADR 0011.
 
@@ -58,6 +59,8 @@ Lo studio chiesto durante la notte è in `docs/studi/geo3d.md`. In breve: risolv
 - La scena ha 16 colori per quadro, con una tavolozza che cambia: la stessa regola vale per il Mac e per l'MSX (ADR 0015).
 - Non c'è la lastra vecchia sul fondo, che nel mockup c'era: restano il buio e il pezzo che cade.
 - I ciuffi d'erba stanno tutti sotto l'inquilino: nel mockup alcuni lo coprivano.
+- Nella sfida del giorno i cinque risultati per tabella si salvano, ma nella scheda si vede solo il migliore.
+- Il gamepad nel browser è scritto ma non provato: qui non ce n'è uno.
 
 ## Domande
 

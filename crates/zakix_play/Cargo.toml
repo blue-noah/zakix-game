@@ -1,0 +1,18 @@
+[package]
+name = "zakix_play"
+description = "Ciò che il browser e il Mac hanno in comune: tempo, comandi, pausa, modi e record (ADR 0016)"
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+zakix_core = { path = "../zakix_core" }
+zakix_scene = { path = "../zakix_scene" }
+
+[features]
+full = ["zakix_core/full", "zakix_scene/full"]
+
+[lints]
+workspace = true

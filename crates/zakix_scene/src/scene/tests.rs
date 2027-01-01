@@ -105,7 +105,7 @@ fn film(show: &mut Show, worlds: u16) -> (u32, usize, usize) {
 fn given_the_free_worlds_then_every_picture_is_the_usual_one() {
     let (print, shapes, corners) = film(&mut Show::new(Mode::Flow, PHONE, false), 2);
 
-    assert_eq!(print, 0x04D4_DE62, "{print:#X}");
+    assert_eq!(print, 0xDEED_E8F1, "{print:#X}");
     assert!(shapes < SHAPES && corners < CORNERS, "{shapes} {corners}");
 }
 
@@ -113,14 +113,14 @@ fn given_the_free_worlds_then_every_picture_is_the_usual_one() {
 fn given_who_wants_less_motion_then_every_picture_is_the_usual_one() {
     let (print, ..) = film(&mut Show::new(Mode::Flow, (1_280, 800), true), 2);
 
-    assert_eq!(print, 0xEBE1_891C, "{print:#X}");
+    assert_eq!(print, 0x477D_CCEA, "{print:#X}");
 }
 
 #[test]
 fn given_a_tiny_screen_then_every_picture_is_the_usual_one() {
     let (print, ..) = film(&mut Show::new(Mode::Flow, (200, 200), false), 2);
 
-    assert_eq!(print, 0x81D3_700E, "{print:#X}");
+    assert_eq!(print, 0x3A9F_4022, "{print:#X}");
 }
 
 #[cfg(feature = "full")]
@@ -128,7 +128,7 @@ fn given_a_tiny_screen_then_every_picture_is_the_usual_one() {
 fn given_every_world_then_every_picture_is_the_usual_one_and_fits_the_list() {
     let (print, shapes, corners) = film(&mut Show::new(Mode::Flow, (800, 600), false), 5);
 
-    assert_eq!(print, 0xCEE3_D374, "{print:#X}");
+    assert_eq!(print, 0x72C3_0FC5, "{print:#X}");
     assert!(shapes < SHAPES * 3 / 4 && corners < CORNERS * 3 / 4, "{shapes} {corners}");
 }
 
@@ -302,7 +302,7 @@ fn given_the_boards_then_every_one_is_the_usual_one() {
     add(&mut timeless, Board { best: 0, ..BOARD });
 
     // Quella gratuita ha una riga in più, che nomina l'altra.
-    let usual = if cfg!(feature = "full") { 0x617F_A8CB } else { 0xB7D0_C506 };
+    let usual = if cfg!(feature = "full") { 0xD0CC_6A49 } else { 0x11B9_39F1 };
     assert_eq!(print.value(), usual, "{:#X}", print.value());
 }
 

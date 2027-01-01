@@ -32,6 +32,7 @@ jobs:
       deps: ${{ steps.paths.outputs.deps }}
       amiga: ${{ steps.paths.outputs.amiga }}
       msx: ${{ steps.paths.outputs.msx }}
+      web: ${{ steps.paths.outputs.web }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -74,6 +75,7 @@ jobs:
             echo "rules=$(has '^crates/zakix_(core|scene)/')"
             echo "amiga=$(has '^amiga/|^crates/zakix_core/')"
             echo "msx=$(has '^msx/|^crates/zakix_core/')"
+            echo "web=$(has '^web/|^scripts/build-web\.sh$|^crates/zakix_(core|scene|play|web)/')"
             echo "deps=$(has '(^|/)Cargo\.(toml|lock)$|^deny\.toml$')"
           } | tee -a "$GITHUB_OUTPUT"
 
@@ -170,6 +172,56 @@ jobs:
       - name: Build
         run: cargo build --workspace --locked
 
+  # La versione web: solo l'edizione gratuita, sotto 150 KB, giocata in due browser (ADR 0007).
+  web:
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - name: Rust cache
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Install wasm-bindgen
+        uses: taiki-e/install-action@fe39cc19c8f6b1bc171c48a13a5da942d7cdecbd # v2.91.13
+        with:
+          tool: wasm-bindgen@0.2.131
+      - name: Install wasm-opt
+        env:
+          BINARYEN: version_134.a
+          SHA256: 1d36402f83ccef82f7d53ed5cc4a1f55b73b4e9e141e469397cdcdc33d46f6dd
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/binaryen.tar.gz" \
+            "https://github.com/WebAssembly/binaryen/releases/download/$BINARYEN/binaryen-$BINARYEN-x86_64-linux.tar.gz"
+          echo "$SHA256  $RUNNER_TEMP/binaryen.tar.gz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/binaryen.tar.gz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/binaryen-$BINARYEN/bin" >> "$GITHUB_PATH"
+      - name: Install zsh and brotli
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq zsh brotli
+      - name: Browsers
+        run: |
+          npm ci --prefix web/smoke --no-audit --no-fund
+          npx --prefix web/smoke playwright install --with-deps chromium webkit
+      - name: Build and play
+        run: make web-test
+      - name: The pictures
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web-pictures
+          path: web/smoke/shots
+          if-no-files-found: ignore
+          retention-days: 7
+
   # La partita di riferimento su un Amiga emulato: la stessa impronta del Mac (ADR 0011).
   amiga:
     needs: changes
@@ -257,7 +309,7 @@ jobs:
   # Il solo controllo che main chiede: ogni lavoro è passato, o non serviva.
   ci-ok:
     if: always()
-    needs: [changes, lint, test, mutants, macos, amiga, msx]
+    needs: [changes, lint, test, mutants, macos, web, amiga, msx]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

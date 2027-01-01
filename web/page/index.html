@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#2b1038">
+<meta name="description" content="Cut the floor from under him, and don't get touched.">
+<title>Zakix</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="./style.css">
+<link rel="modulepreload" href="./zakix_web.js">
+</head>
+<body>
+<main>
+  <h1 class="unseen">Zakix</h1>
+  <canvas id="game" role="img" aria-label="The arena" data-it-label="L'arena"></canvas>
+  <p id="status" class="unseen" role="status" data-points="points" data-it-points="punti"></p>
+  <p id="trouble" hidden data-it="Questo browser non riesce ad aprire Zakix. Prova ad aggiornarlo.">This browser can't open Zakix. Try updating it.</p>
+</main>
+<nav aria-label="Modes" data-it-label="Modi">
+  <button id="tension" type="button" aria-pressed="true" data-it="Tensione">Tension</button>
+  <button id="daily" type="button" aria-pressed="false" data-it="Sfida">Daily</button>
+  <button id="flow" type="button" aria-pressed="false" data-it="Flusso">Flow</button>
+</nav>
+<script type="module" src="./boot.js"></script>
+</body>
+</html>
