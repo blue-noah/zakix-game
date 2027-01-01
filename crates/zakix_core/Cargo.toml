@@ -1,0 +1,11 @@
+[package]
+name = "zakix_core"
+description = "Le regole di Zakix: deterministiche, intere, senza allocazioni né dipendenze"
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
