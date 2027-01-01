@@ -1,0 +1,11 @@
+# Le cartelle di costruzione, del workspace e dei crate fuori.
+target/
+/mutants.out*
+.DS_Store
+/amiga/build/
+/msx/build/
+/web/dist/
+/web/smoke/node_modules/
+/web/smoke/shots/
+/snapshots/
+__pycache__/
