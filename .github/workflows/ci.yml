@@ -171,6 +171,8 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Build
         run: cargo build --workspace --locked
+      - name: What only the Mac has
+        run: cargo test --package zakix_native --locked
 
   # La versione web: solo l'edizione gratuita, sotto 150 KB, giocata in due browser (ADR 0007).
   web:

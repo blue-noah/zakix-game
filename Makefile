@@ -1,9 +1,9 @@
 # I comandi di Zakix. L'elenco con le spiegazioni è in CLAUDE.md.
 
-.PHONY: check fmt clippy test test-wasm deny mutants pilot snapshot web web-test serve
+.PHONY: check fmt clippy test test-wasm deny mutants pilot snapshot web web-test serve play
 
 # L'edizione completa (ADR 0009). Senza, è quella gratuita: i controlli provano tutte e due.
-FULL := zakix_core/full,zakix_scene/full
+FULL := zakix_core/full,zakix_scene/full,zakix_play/full
 WEB := wasm32-unknown-unknown
 
 check: fmt clippy test test-wasm deny
@@ -17,7 +17,7 @@ clippy:
 	cargo clippy --package zakix_web --target $(WEB) --locked -- -D warnings
 
 # Copertura 100% di righe, regioni e funzioni. Fuori solo ciò che dice docs/architettura.md, punto 5.
-COVERED := --ignore-filename-regex '(/main\.rs|/examples/)'
+COVERED := --ignore-filename-regex '(/main\.rs|/gpu\.rs|/examples/)'
 test:
 	cargo llvm-cov clean --workspace
 	cargo llvm-cov --no-report --workspace --locked
@@ -29,6 +29,8 @@ test:
 test-wasm:
 	CARGO_TARGET_WASM32_WASIP1_RUNNER="node --no-warnings $(CURDIR)/scripts/wasi.mjs" \
 		cargo test --quiet --package zakix_core --target wasm32-wasip1 --locked --features zakix_core/full --test reference --test geometry
+	CARGO_TARGET_WASM32_WASIP1_RUNNER="node --no-warnings $(CURDIR)/scripts/wasi.mjs" \
+		cargo test --quiet --package zakix_play --target wasm32-wasip1 --locked --test picture
 
 deny:
 	cargo deny --locked check
@@ -47,11 +49,16 @@ pilot:
 snapshot:
 	cargo run --quiet --release --locked --package zakix_scene --features full --example snapshot
 
+# Il gioco sul Mac, edizione completa.
+play:
+	cargo run --quiet --release --locked --package zakix_native --features full
+
 # La versione web in web/dist. Con l'edizione completa non si deve compilare (ADR 0009).
 web:
 	./scripts/build-web.sh
-	@if cargo check --quiet --package zakix_web --target $(WEB) --locked --features $(FULL) 2>/dev/null; then \
-		echo "errore: la versione web si compila con l'edizione completa"; exit 1; fi
+	@cargo check --quiet --package zakix_web --target $(WEB) --locked --features $(FULL) 2>&1 \
+		| grep -q 'la versione web è solo quella gratuita' \
+		|| { echo "errore: la versione web si compila con l'edizione completa"; exit 1; }
 
 # La stessa, giocata in Chromium e in WebKit. Le schermate vanno in web/smoke/shots.
 web-test: web

@@ -1,10 +1,10 @@
 # Rapporto della prima notte
 
-Aggiornato alla **tappa 8**, 2 gennaio 2027.
+Aggiornato alla **tappa 9**, 2 gennaio 2027.
 
 ## Che cosa c'è
 
-Il repository, i controlli, la CI e le regole nel core: geometria, lama, inquilino, punti, i tre modi, i quattro mondi, il cursore, le due edizioni, l'agente, il pilota, la scena e **il gioco nel browser**, edizione gratuita. Si prova con `make serve`, poi http://127.0.0.1:8080/play/.
+Il repository, i controlli, la CI e le regole nel core: geometria, lama, inquilino, punti, i tre modi, i quattro mondi, il cursore, le due edizioni, l'agente, il pilota, la scena e **il gioco nel browser**, edizione gratuita. Si prova con `make serve`, poi http://127.0.0.1:8080/play/. Sul Mac `make play` apre l'edizione completa.
 
 ## Le misure
 
@@ -60,6 +60,9 @@ Lo studio chiesto durante la notte è in `docs/studi/geo3d.md`. In breve: risolv
 - Non c'è la lastra vecchia sul fondo, che nel mockup c'era: restano il buio e il pezzo che cade.
 - I ciuffi d'erba stanno tutti sotto l'inquilino: nel mockup alcuni lo coprivano.
 - Nella sfida del giorno i cinque risultati per tabella si salvano, ma nella scheda si vede solo il migliore.
+- Sul Mac il gamepad non c'è: servirebbe una dipendenza fuori dagli ADR. `F` passa a tutto schermo.
+- La finestra del Mac si è aperta e ha disegnato per 5 secondi (11% di una CPU, 92 MB, MacBook, 2 gennaio 2027), e un quadro della GPU è stato guardato. Nessuno ci ha ancora giocato a mano.
+- La stessa partita dà gli stessi quadri nativa e in WebAssembly: `crates/zakix_play/tests/picture.rs`.
 - Il gamepad nel browser è scritto ma non provato: qui non ce n'è uno.
 
 ## Domande

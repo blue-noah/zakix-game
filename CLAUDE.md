@@ -35,7 +35,7 @@ Nel `Makefile`, da tenere aggiornati qui. Quelli segnati con ○ arrivano con la
 | `make pilot` | il pilota gioca 1 000 partite per carattere e ne fa la tabella |
 | `make snapshot` | salva in `snapshots/` dei quadri di ogni mondo, da guardare |
 | `uv run scripts/glyphs.py` | rigenera le lettere dal font |
-| `make play` | ○ il gioco sul Mac |
+| `make play` | il gioco sul Mac, edizione completa |
 | `make web` | la versione web in `web/dist`; `make serve` la serve in locale |
 | `make web-test` | la gioca in Chromium e WebKit, e salva le schermate |
 | `make -C amiga probe probe-stock` | la sonda su A1200 con 68030 e di serie |
