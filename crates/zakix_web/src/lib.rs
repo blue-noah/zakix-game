@@ -5,6 +5,7 @@
 
 mod canvas;
 mod page;
+mod sound;
 
 /// Nel browser va solo l'edizione gratuita: con quella completa non si compila (ADR 0009).
 const _: () = assert!(

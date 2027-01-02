@@ -1,6 +1,6 @@
 # Rapporto della prima notte
 
-Aggiornato alla **tappa 9**, 2 gennaio 2027.
+Aggiornato alla **tappa 10**, 2 gennaio 2027.
 
 ## Che cosa c'è
 
@@ -16,7 +16,7 @@ Il repository, i controlli, la CI e le regole nel core: geometria, lama, inquili
 | Z80: passo medio | **9,3 ms** | 4 ms |
 | Z80: peggiore senza taglio | **56 ms** | 8 ms |
 | Z80: peggiore con il taglio | **305 ms** | 50 ms |
-| Versione web, in brotli | 55 KB | 150 KB |
+| Versione web, in brotli, con i suoni | 63 KB | 150 KB |
 
 **Lo Z80 non ci arriva**, pur partendo da 26 ms di media e 1,13 s per il taglio. L'impronta è quella giusta. Dove va il tempo è nell'ADR 0011.
 
@@ -63,6 +63,8 @@ Lo studio chiesto durante la notte è in `docs/studi/geo3d.md`. In breve: risolv
 - Sul Mac il gamepad non c'è: servirebbe una dipendenza fuori dagli ADR. `F` passa a tutto schermo.
 - La finestra del Mac si è aperta e ha disegnato per 5 secondi (11% di una CPU, 92 MB, MacBook, 2 gennaio 2027), e un quadro della GPU è stato guardato. Nessuno ci ha ancora giocato a mano.
 - La stessa partita dà gli stessi quadri nativa e in WebAssembly: `crates/zakix_play/tests/picture.rs`.
+- I suoni nascono in `zakix_scene::Cue`, uno per passo: il più importante. La nota di un taglio sale con lo zoom del mondo, su una scala pentatonica. `M` o il pulsante li spegne.
+- **I suoni non li ha ascoltati nessuno**: ne ho misurato picchi, durata, attacchi e altezza delle note. `make sounds` ne fa un file da sentire.
 - Il gamepad nel browser è scritto ma non provato: qui non ce n'è uno.
 
 ## Domande

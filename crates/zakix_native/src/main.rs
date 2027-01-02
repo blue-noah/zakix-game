@@ -20,12 +20,14 @@ mod window {
     use std::time::{Instant, SystemTime, UNIX_EPOCH};
     use std::{env, fs};
 
+    use super::speaker::Speaker;
     use winit::application::ApplicationHandler;
     use winit::dpi::LogicalSize;
     use winit::event::{ElementState, KeyEvent, MouseButton, WindowEvent};
     use winit::event_loop::{ActiveEventLoop, EventLoop};
     use winit::keyboard::{KeyCode, PhysicalKey};
     use winit::window::{Fullscreen, Window, WindowId};
+    use zakix_audio::Cue;
     use zakix_core::game::Mode;
     use zakix_native::gpu::{Error, Gpu};
     use zakix_native::keys::{self, Key};
@@ -36,6 +38,7 @@ mod window {
     struct App {
         player: Player,
         list: List,
+        speaker: Option<Speaker>,
         file: PathBuf,
         window: Option<(Arc<Window>, Gpu, Screen)>,
         mouse: (f64, f64),
@@ -68,6 +71,7 @@ mod window {
         let mut app = App {
             player: Player::new(setup, &fs::read_to_string(&file).unwrap_or_default()),
             list: List::new(),
+            speaker: Speaker::open().inspect_err(|error| eprintln!("Zakix: senza suono: {error}")).ok(),
             file,
             window: None,
             mouse: (0.0, 0.0),
@@ -105,9 +109,19 @@ mod window {
         }
 
         fn frame(&mut self) {
+            let loud = self.player.records().sound;
             let passed = self.last.elapsed();
             self.last = Instant::now();
-            self.player.advance(u32::try_from(passed.as_micros()).unwrap_or(u32::MAX), &mut |_, _| {});
+            self.player.advance(
+                u32::try_from(passed.as_micros()).unwrap_or(u32::MAX),
+                &mut |session, events| {
+                    if let (true, Some(speaker), Some(cue)) =
+                        (loud, &mut self.speaker, Cue::of(session, events))
+                    {
+                        speaker.play(cue, session.game().world_index());
+                    }
+                },
+            );
             self.player.draw(&mut self.list);
             if let Some((window, gpu, screen)) = &mut self.window {
                 gpu.draw(&self.list, screen.scale);
@@ -127,6 +141,7 @@ mod window {
                 Some(Key::Pause) if down => self.player.pause(!self.player.paused()),
                 Some(Key::Again) if down => self.player.again(),
                 Some(Key::Play(mode)) if down => self.play(mode),
+                Some(Key::Sound) if down => self.sound(),
                 Some(Key::FullScreen) if down => self.full_screen(),
                 _ => {}
             }
@@ -135,6 +150,14 @@ mod window {
         fn play(&mut self, mode: Mode) {
             self.player.today(now().0);
             self.player.play(mode);
+        }
+
+        fn sound(&mut self) {
+            let on = !self.player.records().sound;
+            self.player.sound(on);
+            if let (false, Some(speaker)) = (on, &self.speaker) {
+                speaker.hush();
+            }
         }
 
         fn full_screen(&self) {
@@ -184,6 +207,64 @@ mod window {
                 } => self.key(code, state.is_pressed()),
                 _ => {}
             }
+        }
+    }
+}
+
+/// L'uscita audio: riceve dei suoni già calcolati, e li dà a cpal.
+#[cfg(target_os = "macos")]
+mod speaker {
+    use std::sync::Arc;
+    use std::sync::mpsc::{Sender, channel};
+
+    use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
+    use zakix_audio::{Cue, Mixer, Shelf};
+    use zakix_native::gpu::Error;
+
+    /// Suona. Se non c'è una scheda audio si gioca in silenzio.
+    pub struct Speaker {
+        _stream: cpal::Stream,
+        shelf: Shelf,
+        /// Un suono, o niente per zittire tutto.
+        orders: Sender<Option<Arc<[f32]>>>,
+    }
+
+    impl Speaker {
+        pub fn open() -> Result<Self, Error> {
+            let device = cpal::default_host().default_output_device().ok_or("nessuna uscita audio")?;
+            let supported = device.default_output_config()?;
+            if supported.sample_format() != cpal::SampleFormat::F32 {
+                return Err("l'uscita audio non vuole campioni f32".into());
+            }
+            let config = supported.config();
+            let (rate, channels) = (config.sample_rate, usize::from(config.channels));
+            let (orders, received) = channel::<Option<Arc<[f32]>>>();
+            let mut mixer = Mixer::default();
+            let stream = device.build_output_stream(
+                config,
+                move |out: &mut [f32], _: &cpal::OutputCallbackInfo| {
+                    for order in received.try_iter() {
+                        match order {
+                            Some(sound) => mixer.play(sound),
+                            None => mixer.hush(),
+                        }
+                    }
+                    mixer.fill(out, channels);
+                },
+                |error| eprintln!("Zakix, audio: {error}"),
+                None,
+            )?;
+            stream.play()?;
+            Ok(Self { _stream: stream, shelf: Shelf::new(rate), orders })
+        }
+
+        pub fn play(&mut self, cue: Cue, world: usize) {
+            // Se il filo dell'audio si è fermato, si gioca in silenzio.
+            let _ = self.orders.send(Some(self.shelf.take(cue, world)));
+        }
+
+        pub fn hush(&self) {
+            let _ = self.orders.send(None);
         }
     }
 }

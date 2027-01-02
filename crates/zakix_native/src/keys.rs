@@ -17,6 +17,8 @@ pub enum Key {
     Again,
     /// Comincia una partita in un modo.
     Play(Mode),
+    /// Accende e spegne il suono.
+    Sound,
     /// Passa a tutto schermo, o torna alla finestra.
     FullScreen,
 }
@@ -35,6 +37,7 @@ pub const fn key(code: KeyCode) -> Option<Key> {
         KeyCode::Digit1 => Key::Play(Mode::Tension),
         KeyCode::Digit2 => Key::Play(Mode::Daily),
         KeyCode::Digit3 => Key::Play(Mode::Flow),
+        KeyCode::KeyM => Key::Sound,
         KeyCode::KeyF => Key::FullScreen,
         _ => return None,
     })
@@ -62,6 +65,7 @@ mod tests {
         assert_eq!((key(KeyCode::Space), key(KeyCode::Enter)), (Some(Key::Cut), Some(Key::Cut)));
         assert_eq!((key(KeyCode::KeyP), key(KeyCode::Escape)), (Some(Key::Pause), Some(Key::Pause)));
         assert_eq!((key(KeyCode::KeyR), key(KeyCode::KeyF)), (Some(Key::Again), Some(Key::FullScreen)));
+        assert_eq!(key(KeyCode::KeyM), Some(Key::Sound));
         let modes = [KeyCode::Digit1, KeyCode::Digit2, KeyCode::Digit3].map(key);
         assert_eq!(modes, [Mode::Tension, Mode::Daily, Mode::Flow].map(|mode| Some(Key::Play(mode))));
         assert_eq!(key(KeyCode::KeyQ), None);

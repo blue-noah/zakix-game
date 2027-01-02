@@ -7,11 +7,13 @@ use wasm_bindgen::prelude::*;
 use web_sys::{
     Document, Event, Gamepad, HtmlCanvasElement, HtmlElement, KeyboardEvent, PointerEvent, Window,
 };
+use zakix_audio::Cue;
 use zakix_core::game::Mode;
 use zakix_play::{Button, Day, Player, Setup};
 use zakix_scene::{Language, List, View};
 
 use crate::canvas::Painter;
+use crate::sound::Sound;
 
 const SAVE: &str = "zakix";
 const MODES: [(Mode, &str); 3] = [(Mode::Tension, "tension"), (Mode::Daily, "daily"), (Mode::Flow, "flow")];
@@ -27,6 +29,7 @@ struct App {
     painter: Painter,
     player: Player,
     list: List,
+    sound: Sound,
     last: f64,
     /// Quanti punti della pagina fa uno della scena: 1, se non è uno schermo enorme.
     page: f64,
@@ -80,7 +83,12 @@ impl App {
         let micros = ((now - self.last).max(0.0) * 1_000.0) as u32;
         self.last = now;
         self.gamepad();
-        self.player.advance(micros, &mut |_, _| {});
+        let loud = self.player.records().sound;
+        self.player.advance(micros, &mut |session, events| {
+            if let (true, Some(cue)) = (loud, Cue::of(session, events)) {
+                self.sound.play(cue, session.game().world_index());
+            }
+        });
         self.player.draw(&mut self.list);
         self.painter.draw(&self.list, self.canvas.width().into(), self.canvas.height().into())?;
         if let Some(text) = self.player.save()
@@ -105,11 +113,11 @@ impl App {
             "ready"
         };
         let told = format!(
-            "{state} {} {} {:?} {} {:?}",
+            "{state} {} {} {:?} {:?} {:?}",
             session.cuts(),
             session.score(),
             session.mode(),
-            self.player.records().sound,
+            (self.player.records().sound, self.sound.ready()),
             self.player.cursor(),
         );
         if told == self.told {
@@ -121,6 +129,11 @@ impl App {
         data.set("score", &session.score().to_string())?;
         if let Some(at) = self.player.cursor() {
             data.set("cursor", &format!("{},{}", at.x(), at.y()))?;
+        }
+        data.set("audio", if self.sound.ready() { "running" } else { "waiting" })?;
+        if let Some(button) = self.find("sound") {
+            let on = self.player.records().sound;
+            button.set_attribute("aria-pressed", if on { "true" } else { "false" })?;
         }
         for (mode, id) in MODES {
             if let Some(button) = self.find(id) {
@@ -146,6 +159,7 @@ impl App {
     }
 
     fn key(&mut self, event: &KeyboardEvent, down: bool) {
+        self.sound.wake();
         if event.ctrl_key() || event.meta_key() || event.alt_key() {
             return;
         }
@@ -173,6 +187,7 @@ impl App {
                 self.player.strike();
             }
             "KeyP" | "Escape" => self.player.pause(!self.player.paused()),
+            "KeyM" => self.player.sound(!self.player.records().sound),
             "KeyR" => self.player.again(),
             _ => {}
         }
@@ -244,6 +259,7 @@ pub fn start() -> Result<(), JsValue> {
         painter: Painter::new(&canvas)?,
         player: Player::new(setup, &saved.unwrap_or_default()),
         list: List::new(),
+        sound: Sound::default(),
         last: window.performance().map_or(0.0, |clock| clock.now()),
         page: 1.0,
         finger: None,
@@ -296,6 +312,8 @@ fn listen(
         }
     })?;
     on(canvas, "pointerup", app, |app, event: &PointerEvent| {
+        // Con un dito il gesto che fa partire il suono è questo, non quando si appoggia.
+        app.sound.wake();
         if app.finger == Some(event.pointer_id()) {
             app.finger = None;
             app.player.release();
@@ -319,22 +337,31 @@ fn listen(
             app.player.today(today());
         }
     })?;
+    if let Some(button) = document.get_element_by_id("sound") {
+        on(&button, "click", app, |app, event: &Event| {
+            app.sound.wake();
+            app.player.sound(!app.player.records().sound);
+            leave(event);
+        })?;
+    }
     for (mode, id) in MODES {
         if let Some(button) = document.get_element_by_id(id) {
             on(&button, "click", app, move |app, event: &Event| {
                 app.player.today(today());
                 app.player.play(mode);
-                // La tastiera torna al gioco, tranne per chi ci arriva con il tabulatore.
-                if let (Some(target), true) = (event.target(), pointed(event)) {
-                    let _ = target.unchecked_into::<HtmlElement>().blur();
-                }
+                app.sound.wake();
+                leave(event);
             })?;
         }
     }
     Ok(())
 }
 
-/// Se un clic viene da un dito o dal mouse: quelli della tastiera hanno zero come dettaglio.
-fn pointed(event: &Event) -> bool {
-    event.dyn_ref::<web_sys::MouseEvent>().is_some_and(|event| event.detail() > 0)
+/// Dopo un clic la tastiera torna al gioco, tranne per chi arriva al pulsante con il tabulatore: i clic della
+/// tastiera hanno zero come dettaglio.
+fn leave(event: &Event) {
+    let pointed = event.dyn_ref::<web_sys::MouseEvent>().is_some_and(|event| event.detail() > 0);
+    if let (Some(target), true) = (event.current_target(), pointed) {
+        let _ = target.unchecked_into::<HtmlElement>().blur();
+    }
 }

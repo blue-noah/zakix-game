@@ -34,6 +34,7 @@ Nel `Makefile`, da tenere aggiornati qui. Quelli segnati con ○ arrivano con la
 | `make mutants` | mutation testing di core e scena |
 | `make pilot` | il pilota gioca 1 000 partite per carattere e ne fa la tabella |
 | `make snapshot` | salva in `snapshots/` dei quadri di ogni mondo, da guardare |
+| `make sounds` | salva tutti i suoni in `snapshots/suoni.wav`, da ascoltare |
 | `uv run scripts/glyphs.py` | rigenera le lettere dal font |
 | `make play` | il gioco sul Mac, edizione completa |
 | `make web` | la versione web in `web/dist`; `make serve` la serve in locale |
