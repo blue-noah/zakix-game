@@ -3,6 +3,8 @@
 #   make probe          compila la sonda e gioca la partita di riferimento in Copperline, su un A1200 con il 68030
 #   make probe-stock    la stessa partita sull'A1200 di serie, 68EC020 a 14 MHz
 #
+#   make draw           la seconda sonda: una lastra, un taglio e lo zoom; make draw-stock sull'A1200 di serie
+#
 # La sonda esce con 0 solo se l'impronta è quella del Mac. I tempi restano in build/probe-*.txt.
 #
 # Servono:
@@ -30,10 +32,12 @@ KICKSTART ?=
 # Oltre questo tempo emulato la sonda è bloccata: Copperline salva lo schermo ed esce.
 PROBE_SECONDS ?= 300
 
-OUT := $(BUILD)/probe
-RELEASE := $(OUT)/target/$(TARGET)/release
+# Quale sonda: probe gioca la partita di riferimento, draw disegna una lastra.
+NAME ?= probe
+OUT = $(BUILD)/$(NAME)
+RELEASE = $(OUT)/target/$(TARGET)/release
 
-.PHONY: probe probe-stock probe-build clean
+.PHONY: probe probe-stock draw draw-stock build clean
 .DEFAULT_GOAL := probe
 
 # $(1) il nome della macchina, e del suo file.
@@ -44,29 +48,47 @@ define PLAY
 		[ $$status -eq 0 ] || { tail -n 20 $(BUILD)/probe-$(1).log; echo "la sonda esce con $$status" >&2; exit 1; }
 endef
 
-probe: probe-build
+probe: build
 	$(call PLAY,a1200)
 
-probe-stock: probe-build
+probe-stock: build
 	$(call PLAY,a1200-stock)
 
-probe-build:
+# La sonda del disegno non torna mai: a DRAW_SECONDS Copperline ne salva lo schermo ed esce.
+DRAW_SECONDS ?= 40
+define DRAW
+	@"$(COPPERLINE)" $(KICKSTART) --factory --config $(1).toml --noaudio --run-stack 16384 --run $(OUT)/zakix-draw \
+		--screenshot-after $(DRAW_SECONDS) $(BUILD)/draw-$(1).png > $(BUILD)/draw-$(1).log 2>&1; \
+		grep -o 'zakix: .*' $(BUILD)/draw-$(1).log | tee $(BUILD)/draw-$(1).txt; \
+		grep -q finito $(BUILD)/draw-$(1).txt || { tail -n 20 $(BUILD)/draw-$(1).log; exit 1; }
+endef
+
+draw draw-stock: NAME = draw
+draw: build
+	$(call DRAW,a1200)
+
+draw-stock: build
+	$(call DRAW,a1200-stock)
+
+build:
 	@test -x "$(LLC)" || { echo "manca il nostro llc in $(LLC): tools/llc.sh lo scarica"; exit 1; }
 	@mkdir -p $(OUT)
-	cd probe && CARGO_TARGET_DIR="$(CURDIR)/$(OUT)/target" \
+	cd $(NAME) && CARGO_TARGET_DIR="$(CURDIR)/$(OUT)/target" \
 		RUSTFLAGS="-C target-cpu=$(CPU) -C save-temps" \
 		cargo rustc --quiet --locked --lib --crate-type staticlib --release --target $(TARGET) \
 			-Z build-std=core,compiler_builtins -Z build-std-features=compiler-builtins-mem
 	"$(LLC)" $(LLC_FLAGS) -o $(OUT)/program.o \
-		$$(ls -t $(RELEASE)/build/zakix_amiga_probe/*/out/*.rcgu.o.rcgu.bc | head -n 1)
+		$$(ls -t $(RELEASE)/build/zakix_amiga_$(NAME)/*/out/*.rcgu.o.rcgu.bc | head -n 1)
 	"$(LLC)" $(LLC_FLAGS) -o $(OUT)/builtins.o \
 		$$(ls $(RELEASE)/build/compiler_builtins/*/out/*.rcgu.bc | grep -v no-opt)
 	$(CONTAINER) build -q -t $(LINKER_IMAGE) .
 	$(CONTAINER) run --rm $(CONTAINER_USER) -v "$(CURDIR):/work" -w /work $(LINKER_IMAGE) \
+		sh -c 'for file in $(NAME)/src/*.s; do [ -e $$file ] && m68k-linux-gnu-as -m68020 -o $(OUT)/asm.o $$file; done; true'
+	$(CONTAINER) run --rm $(CONTAINER_USER) -v "$(CURDIR):/work" -w /work $(LINKER_IMAGE) \
 		m68k-linux-gnu-ld -r -T one-hunk.ld --gc-sections -e _start -o $(OUT)/program.elf \
-			$(OUT)/program.o $(OUT)/builtins.o
+			$(OUT)/program.o $(OUT)/builtins.o $(if $(wildcard $(NAME)/src/*.s),$(OUT)/asm.o)
 	$(CONTAINER) run --rm --platform linux/amd64 $(CONTAINER_USER) -v "$(CURDIR):/work" -w /work \
-		$(VLINK_IMAGE) vlink -bamigahunk -Bstatic -s -o $(OUT)/zakix-probe $(OUT)/program.elf
+		$(VLINK_IMAGE) vlink -bamigahunk -Bstatic -s -o $(OUT)/zakix-$(NAME) $(OUT)/program.elf
 
 clean:
 	rm -rf $(BUILD)

@@ -53,7 +53,7 @@ fn write(text: &[u8]) {
 /// L'ingresso, chiamato da `start.s` con le interruzioni spente e le variabili a zero.
 #[unsafe(no_mangle)]
 pub extern "C" fn main() -> ! {
-    call!("_text_screen", 0_u8);
+    call!("_screen", 0_u8);
     write(b"Zakix, core check: ");
     mark(marks::GAME);
     let Some(mut reference) = Reference::new(FREE) else { loop {} };

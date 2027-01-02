@@ -40,5 +40,7 @@ Nel `Makefile`, da tenere aggiornati qui. Quelli segnati con ○ arrivano con la
 | `make web` | la versione web in `web/dist`; `make serve` la serve in locale |
 | `make web-test` | la gioca in Chromium e WebKit, e salva le schermate |
 | `make -C amiga probe probe-stock` | la sonda su A1200 con 68030 e di serie |
+| `make -C amiga draw draw-stock` | la sonda del disegno: lastra, taglio e zoom |
 | `make -C msx core-check` | la sonda sullo Z80 |
+| `make -C msx draw-check` | la sonda del disegno sul V9968 |
 | `make -C msx profile` | dove va il tempo sullo Z80; `KIND` sceglie i passi |

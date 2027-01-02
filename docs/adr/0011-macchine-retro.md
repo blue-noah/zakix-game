@@ -43,6 +43,25 @@ Dove va il tempo che resta, con `make -C msx profile`:
 
 Strade non provate: le tabelle dei quadrati per le moltiplicazioni, e dividere il taglio su più passi, che però cambierebbe una regola.
 
+### Il disegno
+
+2 gennaio 2027, `make -C msx draw-check` e `make -C amiga draw draw-stock`. La stessa lastra di sei lati, alta 192 righe; lo zoom dura 16 quadri su due pagine, e ogni quadro ricomincia da una pagina pulita. Tempi con il motore grafico fermo alla fine.
+
+| Lavoro | V9968, Z80 a 3,58 MHz | A1200 di serie | A1200 con 68030 |
+| --- | --- | --- | --- |
+| Pagina pulita | 1,5 ms | 9,2 ms, due bitplane | 8,8 ms |
+| Bordi della lastra, dalla CPU | 11,6 ms | 2,1 ms | 0,7 ms |
+| Riempimento | 18,1 ms | 5,5 ms | 5,8 ms |
+| Contorno, sei linee | 3,6 ms | 0,9 ms | 1,1 ms |
+| Lama, una linea | 0,6 ms | 0,3 ms | 0,4 ms |
+| Zoom, quadro intero, il peggiore | **35,6 ms** | **17,5 ms** | 16,3 ms |
+| Zoom, solo contorno, il peggiore | 7,0 ms | 10,5 ms | 10,3 ms |
+
+- **MSX:** lo zoom intero va a 20 quadri al secondo; con il solo contorno, a 60. Vale quindi ciò che dice l'ADR 0005: si anima il contorno e si riempie alla fine. Il V9968 è emulato, nel suo modo veloce.
+- **Le pendenze dei lati non cambiano nello zoom**, che ingrandisce senza deformare. Calcolarle una volta per taglio costa 13,5 ms, e porta il quadro peggiore da 46,6 a 35,6 ms.
+- **Amiga di serie:** il quadro intero sta nei 20 ms del PAL, ma ne avanzano 2,5 per il core, l'inquilino e tutto il resto. Metà del tempo va a pulire la pagina: pulire solo la parte sporca è la prima cosa da provare.
+- Non misurati: l'ombra, le scritte, il pezzo che cade e lo sprite dell'inquilino. Geo3D nemmeno (`docs/studi/geo3d.md`).
+
 ## Conseguenze
 
 - Sono obiettivi, non soglie: se non si raggiungono si scrive la misura e si propone, non si cambia una regola di gioco da soli.

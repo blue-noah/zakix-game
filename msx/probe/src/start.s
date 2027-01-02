@@ -64,10 +64,9 @@ init:
 _mark::
 	ret
 
-; void text_screen(void): SCREEN 0. Il BIOS può riaccendere le interruzioni.
-_text_screen::
+; void screen(uint8_t mode). Il BIOS può riaccendere le interruzioni.
+_screen::
 	push	ix
-	xor	a
 	call	CHGMOD
 	di
 	pop	ix
