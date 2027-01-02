@@ -42,15 +42,16 @@ async function play(type, size, options) {
       assert.ok(box.height >= 44 && box.x >= 0 && box.x + box.width <= options.viewport.width, 'i pulsanti si toccano e stanno dentro');
     }
 
-    // In Flusso una lama spezzata non chiude la partita: si riprova finché un taglio riesce.
+    // In Flusso una lama spezzata non chiude la partita: si riprova finché un taglio dà punti. Una scheggia
+    // sotto lo 0,5% dell'arena ne dà zero, ed è la regola.
     assert.equal(await read('audio'), 'waiting', 'prima di un gesto non c’è suono');
     await page.locator('#flow').click();
     const box = await game.boundingBox();
     const at = (x, y) => [box.x + box.width / 2 + x * box.width, box.y + box.height / 2 + y * box.height];
     const side = Math.min(box.width, box.height) / 2;
-    for (let tries = 0; await read('cuts') === '0'; tries += 1) {
-      assert.ok(tries < 20, 'un trascinamento taglia');
-      const x = (tries % 2 ? 1 : -1) * side * 0.62 / box.width;
+    for (let tries = 0; await read('score') === '0'; tries += 1) {
+      assert.ok(tries < 20, 'un trascinamento taglia e dà punti');
+      const x = (tries % 2 ? 1 : -1) * side * 0.5 / box.width;
       await page.mouse.move(...at(x, 0.35));
       await page.mouse.down();
       await page.mouse.move(...at(x, -0.3), { steps: 4 });
@@ -58,7 +59,7 @@ async function play(type, size, options) {
       await page.mouse.up();
       await page.waitForTimeout(900);
     }
-    assert.ok(Number(await read('score')) > 0, 'un taglio dà punti');
+    assert.ok(Number(await read('cuts')) > 0, 'i tagli si contano');
     await shoot('gioco');
 
     // Il suono parte con il primo gesto.
