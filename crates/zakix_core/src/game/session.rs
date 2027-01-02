@@ -5,7 +5,7 @@ use super::{Cut, Event, Events, FREE, Game, Rules, RulesError, WORLDS};
 /// Un modo di gioco.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
-    /// Contro il tempo; se la lama si spezza la partita finisce.
+    /// Contro il tempo; se la lama si spezza se ne perde un po'.
     Tension,
     /// Come [`Mode::Tension`], con la stessa partita per tutti: solo i mondi di ogni edizione.
     Daily,
@@ -83,7 +83,10 @@ impl Session {
                 self.left = self.left.saturating_add(self.game.rules().world_time);
             }
             self.left -= u16::from(self.started);
-            self.over = self.left == 0 || events.has(Event::Broken);
+            if events.has(Event::Broken) {
+                self.left = self.left.saturating_sub(self.game.rules().broken_time);
+            }
+            self.over = self.left == 0;
             if self.over {
                 events.add(Event::Over);
             }
@@ -229,14 +232,31 @@ mod tests {
     }
 
     #[test]
-    fn given_tension_when_the_blade_breaks_then_the_game_is_over() {
-        let mut session = session(Mode::Tension);
+    fn given_tension_when_the_blade_breaks_then_it_costs_five_seconds_and_the_game_goes_on() {
+        for mode in [Mode::Tension, Mode::Daily] {
+            let mut session = session(mode);
+            let cut = reckless(&session);
+            session.step(Some(cut), Hand::Cursor);
+            let steps = (2..200).find(|_| session.step(None, Hand::Cursor).has(Event::Broken)).unwrap();
+
+            assert_eq!((session.left(), session.cuts()), (3_600 - steps - 300, 0));
+            assert!(!session.over());
+            session.step(None, Hand::Cursor);
+            assert_eq!(session.left(), 3_600 - steps - 301);
+        }
+    }
+
+    #[test]
+    fn given_less_than_five_seconds_when_the_blade_breaks_then_the_game_is_over() {
+        let rules = Rules { time: 250, ..Rules::default() };
+        let mut session = Session::new(rules, Mode::Tension, 2_027).unwrap();
         let cut = reckless(&session);
         session.step(Some(cut), Hand::Cursor);
 
         let events = until(&mut session, Event::Broken);
 
-        assert!(events.has(Event::Over) && session.over() && session.left() > 3_000);
+        assert!(events.has(Event::Over) && session.over());
+        assert_eq!(session.left(), 0);
     }
 
     #[test]
@@ -252,8 +272,8 @@ mod tests {
     }
 
     #[test]
-    fn given_a_finished_world_then_tension_gives_fifteen_seconds_and_flow_nothing() {
-        for (mode, left) in [(Mode::Tension, 900), (Mode::Flow, 0)] {
+    fn given_a_finished_world_then_tension_gives_five_seconds_and_flow_nothing() {
+        for (mode, left) in [(Mode::Tension, 300), (Mode::Flow, 0)] {
             let rules = Rules { goal: 1, ..Rules::default() };
             let mut session = Session::new(rules, mode, 2_027).unwrap();
             session.step(Some(safe()), Hand::Cursor);

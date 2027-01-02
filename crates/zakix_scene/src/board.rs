@@ -24,7 +24,7 @@ pub struct Board {
 
 /// Sotto questi secondi il tempo diventa rosso.
 const HURRY: u16 = 10;
-/// Quanti passi passano prima della scheda: il tempo di vedere l'inquilino che ride.
+/// Quanti passi passano prima della scheda: il tempo di vedere com'è finita.
 pub const PAUSE: u8 = 45;
 
 const fn dots(value: i16) -> i16 {
@@ -78,9 +78,8 @@ impl Board {
         let card = |grow: i16| {
             [(-1, -1), (1, -1), (1, 1), (-1, 1)].map(|(x, y)| corner(x * (half + grow), y * (tall + grow)))
         };
-        let broken = session.left() > 0;
-        let mood = if broken { Mood::Laughing } else { Mood::Calm };
-        let tenant = Portrait { at: corner(0, -tall - dots(20)), radius: dots(38), look: AHEAD, mood };
+        let at = corner(0, -tall - dots(20));
+        let tenant = Portrait { at, radius: dots(38), look: AHEAD, mood: Mood::Calm };
         tenant.draw(list);
         list.polygon(card(dots(4)).into_iter(), Color::Light);
         list.polygon(card(0).into_iter(), Color::Ink);
@@ -90,7 +89,7 @@ impl Board {
             let size = fitting(text.clone(), view, dots(size));
             list.text(text, corner(0, dots(y)), size, Align::Middle, color);
         };
-        row(if broken { Word::Caught } else { Word::TimeUp }, -62, 38, Color::Gold);
+        row(Word::TimeUp, -62, 38, Color::Gold);
         #[cfg(not(feature = "full"))]
         row(Word::Full, 94, 13, Color::Light);
         row(Word::Again, 68, 26, Color::Gold);

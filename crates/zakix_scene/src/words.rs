@@ -15,7 +15,6 @@ pub enum Word {
     Points,
     Seconds,
     Cuts,
-    Caught,
     TimeUp,
     Best,
     Record,
@@ -31,7 +30,6 @@ impl Word {
             Self::Points => ["punti", "points"],
             Self::Seconds => ["secondi", "seconds"],
             Self::Cuts => ["tagli", "cuts"],
-            Self::Caught => ["Preso!", "Caught!"],
             Self::TimeUp => ["Tempo!", "Time's up!"],
             Self::Best => ["Record", "Best"],
             Self::Record => ["Nuovo record!", "New record!"],
@@ -73,7 +71,6 @@ mod tests {
                 Word::Points,
                 Word::Seconds,
                 Word::Cuts,
-                Word::Caught,
                 Word::TimeUp,
                 Word::Best,
                 Word::Record,
@@ -89,7 +86,7 @@ mod tests {
                 assert!(text.chars().all(|letter| letter == ' ' || TEXT.contains(letter)), "{text}");
             }
         }
-        assert_eq!(Word::Caught.text(Language::Italian), "Preso!");
+        assert_eq!(Word::TimeUp.text(Language::Italian), "Tempo!");
         assert!(tip(1, Language::English).starts_with("Wood"));
     }
 
