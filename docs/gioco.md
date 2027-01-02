@@ -38,9 +38,11 @@ L'esponente 0,25 è il cuore del bilanciamento. Con 1, dopo dieci tagli a metà,
 
 | Modo | Regola |
 | --- | --- |
-| **Tensione** | 60 secondi, +15 a ogni mondo. Lama toccata: partita finita. Il tempo parte al primo taglio |
+| **Tensione** | 60 secondi, +5 a ogni mondo. Lama toccata: taglio perso e 5 secondi in meno. Il tempo parte al primo taglio |
 | **Sfida del giorno** | Tensione con il seme della data UTC. Uguale per tutti e per tutte le edizioni: usa solo Carta e Legno |
 | **Flusso** | Senza tempo. Lama toccata: si perde solo il taglio |
+
+Il tempo è una risorsa da spendere: rischiare deve rendere più di quanto costa. Con il pilota (`make pilot`, 1 000 partite per carattere, edizione completa, 2 gennaio 2027) il prudente fa 3 284 punti, il medio 6 248, il temerario 6 215; durano 93, 97 e 56 secondi.
 
 Record sul dispositivo, per modo. Nella sfida del giorno la tabella è doppia: **puntatore** (dito o mouse) e **cursore** (joystick, tastiera, gamepad), perché con il puntatore si mira meglio. Chi usa entrambi nella stessa partita finisce in "puntatore".
 

@@ -32,8 +32,10 @@ pub struct Rules {
     pub zakun: u16,
     /// Quanto dura una partita a tempo: 60 secondi.
     pub time: u16,
-    /// Quanto tempo regala un mondo finito: 15 secondi.
+    /// Quanto tempo regala un mondo finito: 5 secondi.
     pub world_time: u16,
+    /// Quanto tempo costa una lama spezzata: 5 secondi.
+    pub broken_time: u16,
 }
 
 impl Default for Rules {
@@ -53,7 +55,8 @@ impl Default for Rules {
             brave_most: 768,
             zakun: 563,
             time: 3_600,
-            world_time: 900,
+            world_time: 300,
+            broken_time: 300,
         }
     }
 }
@@ -123,7 +126,8 @@ mod tests {
             near(u16::from(rules.speed_growth), 0.25 * 256.0) && near(u16::from(rules.radius_growth), 25.6)
         );
         assert!(near(u16::from(rules.radius_room), 0.45 * 256.0));
-        assert_eq!((rules.brave_most, rules.time, rules.world_time), (3 * 256, 60 * 60, 15 * 60));
+        assert_eq!((rules.brave_most, rules.time), (3 * 256, 60 * 60));
+        assert_eq!((rules.world_time, rules.broken_time), (5 * 60, 5 * 60));
     }
 
     #[test]

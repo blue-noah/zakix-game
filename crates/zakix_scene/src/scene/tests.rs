@@ -248,12 +248,13 @@ fn given_the_moods_then_they_follow_the_game() {
     assert_eq!(mood(&show), Mood::Calm);
 }
 
-/// Una partita di Tensione finita con la lama spezzata, tanti passi fa.
+/// Una partita di Tensione in cui la lama si è spezzata, e il tempo è finito tanti passi fa.
 fn lost(steps: u8) -> Show {
     let mut show = Show::new(Mode::Tension, PHONE, false);
     let cut = show.cut(0);
     show.step(Some(cut));
     (0..200).find(|_| show.step(None).has(Event::Broken)).expect("la lama si spezza");
+    (0..4_000).find(|_| show.step(None).has(Event::Over)).expect("il tempo finisce");
     for _ in 0..steps {
         show.step(None);
     }
@@ -261,7 +262,7 @@ fn lost(steps: u8) -> Show {
 }
 
 #[test]
-fn given_a_lost_game_then_the_card_comes_after_the_laugh_and_nobody_aims() {
+fn given_a_lost_game_then_the_card_comes_after_a_pause_and_nobody_aims() {
     let card = |list: &List| places(list, |shape| matches!(shape, Shape::Polygon(_, Color::Ink))).len();
 
     assert_eq!(card(lost(PAUSE - 1).draw(Aim::Nothing, ONE)), 0);
@@ -302,7 +303,7 @@ fn given_the_boards_then_every_one_is_the_usual_one() {
     add(&mut timeless, Board { best: 0, ..BOARD });
 
     // Quella gratuita ha una riga in più, che nomina l'altra.
-    let usual = if cfg!(feature = "full") { 0xD0CC_6A49 } else { 0x11B9_39F1 };
+    let usual = if cfg!(feature = "full") { 0x5A58_66B6 } else { 0xB9CD_E07F };
     assert_eq!(print.value(), usual, "{:#X}", print.value());
 }
 

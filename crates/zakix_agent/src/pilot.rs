@@ -67,8 +67,8 @@ pub struct Outcome {
     pub zakun: u32,
     /// I mondi finiti.
     pub worlds: u32,
-    /// Se è finita con la lama spezzata, e non con il tempo.
-    pub broken: bool,
+    /// Le lame spezzate.
+    pub broken: u32,
 }
 
 /// Gioca una partita di Tensione.
@@ -102,7 +102,7 @@ pub fn play(character: Character, seed: u32) -> Outcome {
         let events = session.step(cut, Hand::Pointer);
         outcome.steps += u32::from(session.started());
         outcome.zakun += u32::from(events.has(Event::Zakun));
-        outcome.broken = events.has(Event::Broken);
+        outcome.broken += u32::from(events.has(Event::Broken));
     }
     outcome.cuts = session.cuts().into();
     outcome.score = session.score();
@@ -152,7 +152,7 @@ fn imagine(game: &Game, cut: Cut) -> Option<(u16, u16)> {
 #[must_use]
 pub fn table(games: u32) -> String {
     let mut text = String::from(
-        "| Carattere | Durata | Tagli | Punti | Punti, mediana | ZAKUN! | Mondi | Lama spezzata |\n\
+        "| Carattere | Durata | Tagli | Punti | Punti, mediana | ZAKUN! | Mondi | Lame spezzate |\n\
          | --- | --- | --- | --- | --- | --- | --- | --- |\n",
     );
     for character in Character::ALL {
@@ -164,7 +164,7 @@ pub fn table(games: u32) -> String {
         scores.sort_unstable();
         writeln!(
             text,
-            "| {} | {:.0} s | {:.1} | {:.0} | {} | {:.1} | {:.1} | {:.0}% |",
+            "| {} | {:.0} s | {:.1} | {:.0} | {} | {:.1} | {:.1} | {:.1} |",
             character.name(),
             mean(|outcome| outcome.steps) / 60.0,
             mean(|outcome| outcome.cuts),
@@ -172,7 +172,7 @@ pub fn table(games: u32) -> String {
             scores.get(scores.len() / 2).copied().unwrap_or_default(),
             mean(|outcome| outcome.zakun),
             mean(|outcome| outcome.worlds),
-            mean(|outcome| u32::from(outcome.broken)) * 100.0,
+            mean(|outcome| outcome.broken),
         )
         .expect("un testo si allunga sempre");
     }
@@ -193,7 +193,7 @@ mod tests {
     fn given_the_three_characters_when_playing_then_the_braver_gets_more_zakun_and_breaks_more_blades() {
         let [prudent, _, reckless] = Character::ALL.map(|character| {
             (0..12).map(|seed| play(character, seed)).fold((0, 0, 0), |sum, outcome| {
-                (sum.0 + outcome.zakun, sum.1 + u32::from(outcome.broken), sum.2 + outcome.cuts)
+                (sum.0 + outcome.zakun, sum.1 + outcome.broken, sum.2 + outcome.cuts)
             })
         });
 
