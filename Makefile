@@ -1,6 +1,6 @@
 # I comandi di Zakix. L'elenco con le spiegazioni è in CLAUDE.md.
 
-.PHONY: check fmt clippy test test-wasm deny mutants pilot snapshot web web-test serve phone play sounds
+.PHONY: check fmt clippy test test-wasm deny mutants pilot snapshot web web-test serve phone worker worker-test play sounds
 
 # L'edizione completa (ADR 0009). Senza, è quella gratuita: i controlli provano tutte e due.
 FULL := zakix_core/full,zakix_scene/full,zakix_play/full,zakix_audio/full
@@ -52,6 +52,20 @@ snapshot:
 # Tutti i suoni in snapshots/suoni.wav, da ascoltare.
 sounds:
 	cargo run --quiet --release --locked --package zakix_audio --features full --example wav
+
+# Il Worker che pubblica web/dist sotto /play/ (ADR 0012), pronto per `cf deploy --prebuilt`. Non pubblica
+# niente. Non ricostruisce il gioco: si pubblica proprio quello provato.
+worker:
+	rm -rf web/cloudflare/site
+	mkdir -p web/cloudflare/site
+	cp -R web/dist web/cloudflare/site/play
+	cp web/cloudflare/_headers web/cloudflare/site/
+	npm ci --prefix web/cloudflare --ignore-scripts --no-audit --no-fund
+	cd web/cloudflare && CF_SEND_TELEMETRY=false npx --no-install cf build
+
+# Lo stesso Worker, in locale: le intestazioni, i 404 e una partita.
+worker-test: worker
+	node web/smoke/worker.mjs
 
 # Il gioco sul Mac, edizione completa.
 play:

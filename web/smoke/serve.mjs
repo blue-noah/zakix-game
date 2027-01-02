@@ -1,4 +1,4 @@
-// Serve una cartella, con una politica come quella che avrà online: niente script nella pagina, e wasm.
+// Serve una cartella, con la politica che avrà online: niente script nella pagina, e wasm.
 // Uso: node web/smoke/serve.mjs [cartella] [porta]
 // Con HOST=0.0.0.0 risponde a tutta la rete locale, telefoni compresi.
 import { createServer } from 'node:http';
@@ -15,7 +15,9 @@ const TYPES = {
   '.wasm': 'application/wasm',
   '.txt': 'text/plain; charset=utf-8'
 };
-const POLICY = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; base-uri 'none'; form-action 'none'";
+// La stessa che avrà online.
+const headers = await readFile(new URL('../cloudflare/_headers', import.meta.url), 'utf8');
+const POLICY = headers.match(/Content-Security-Policy: (.+)/)[1];
 
 /** Il gioco sta sotto /play/, come online: così si prova che i percorsi sono relativi. */
 export async function serve(folder, port = 0, host = '127.0.0.1') {
