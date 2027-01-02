@@ -1,6 +1,6 @@
 # I comandi di Zakix. L'elenco con le spiegazioni è in CLAUDE.md.
 
-.PHONY: check fmt clippy test test-wasm deny mutants pilot snapshot web web-test serve play sounds
+.PHONY: check fmt clippy test test-wasm deny mutants pilot snapshot web web-test serve phone play sounds
 
 # L'edizione completa (ADR 0009). Senza, è quella gratuita: i controlli provano tutte e due.
 FULL := zakix_core/full,zakix_scene/full,zakix_play/full,zakix_audio/full
@@ -71,3 +71,7 @@ web-test: web
 
 serve: web
 	node web/smoke/serve.mjs
+
+# Aperta a tutta la rete locale, finché non si ferma con Ctrl+C.
+phone: web
+	HOST=0.0.0.0 node web/smoke/serve.mjs

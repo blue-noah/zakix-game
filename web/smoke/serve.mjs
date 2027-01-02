@@ -1,7 +1,9 @@
 // Serve una cartella, con una politica come quella che avrà online: niente script nella pagina, e wasm.
 // Uso: node web/smoke/serve.mjs [cartella] [porta]
+// Con HOST=0.0.0.0 risponde a tutta la rete locale, telefoni compresi.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
+import { networkInterfaces } from 'node:os';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -16,7 +18,7 @@ const TYPES = {
 const POLICY = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; base-uri 'none'; form-action 'none'";
 
 /** Il gioco sta sotto /play/, come online: così si prova che i percorsi sono relativi. */
-export async function serve(folder, port = 0) {
+export async function serve(folder, port = 0, host = '127.0.0.1') {
   const server = createServer(async (request, response) => {
     const { pathname } = new URL(request.url, 'http://localhost');
     if (!pathname.startsWith('/play/')) return response.writeHead(302, { location: '/play/' }).end();
@@ -29,12 +31,15 @@ export async function serve(folder, port = 0) {
       response.writeHead(404).end();
     }
   });
-  await new Promise(ready => server.listen(port, '127.0.0.1', ready));
+  await new Promise(ready => server.listen(port, host, ready));
   return server;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const folder = process.argv[2] ?? fileURLToPath(new URL('../dist', import.meta.url));
-  const server = await serve(folder, Number(process.argv[3] ?? 8080));
-  console.log(`http://127.0.0.1:${server.address().port}/play/`);
+  const host = process.env.HOST ?? '127.0.0.1';
+  const server = await serve(folder, Number(process.argv[3] ?? 8080), host);
+  const nearby = Object.values(networkInterfaces()).flat().filter(({ family, internal }) => family === 'IPv4' && !internal);
+  const addresses = host === '0.0.0.0' ? nearby.map(({ address }) => address) : [host];
+  for (const address of addresses) console.log(`http://${address}:${server.address().port}/play/`);
 }

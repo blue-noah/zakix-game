@@ -2,7 +2,7 @@
 
 ## Stato
 
-Accettata. 1° gennaio 2027.
+Accettata. 1° gennaio 2027. Per l'MSX2++ la precisa la [0017](0017-msx-taglio-e-zoom.md).
 
 ## Contesto
 
