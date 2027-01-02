@@ -103,17 +103,19 @@ async function play(type, size, options) {
     await page.locator('#sound').click();
     assert.match(await page.evaluate(() => localStorage.getItem('zakix')), /^zakix 1\n[^]*\nflow [1-9]/);
 
-    // In Tensione prima o poi si perde, e appare la scheda.
+    // In Tensione il tempo finisce, e appare la scheda. Parte con il primo taglio, e un taglio solo non
+    // finisce un mondo: un minuto e poco più basta sempre. L'orologio della pagina lo fa passare in fretta.
+    await page.clock.install();
+    await page.reload();
+    await until('state', ['ready']);
     await page.locator('#tension').click();
-    for (let tries = 0; await read('state') !== 'over'; tries += 1) {
-      assert.ok(tries < 60, 'la partita finisce');
-      await page.mouse.move(...at(-0.05, 0.35));
-      await page.mouse.down();
-      await page.mouse.move(...at(0.05, -0.35), { steps: 2 });
-      await page.mouse.up();
-      await page.waitForTimeout(350);
-    }
-    await page.waitForTimeout(1_200);
+    await page.mouse.move(...at(-0.05, 0.35));
+    await page.mouse.down();
+    await page.mouse.move(...at(0.05, -0.35), { steps: 2 });
+    await page.mouse.up();
+    await until('state', ['playing']);
+    await page.clock.runFor(70_000);
+    assert.equal(await read('state'), 'over', 'il tempo finisce');
     assert.match(await page.locator('#status').textContent(), /^\d+ \w+/, 'il risultato si legge anche senza vedere');
     await shoot('fine');
     await page.mouse.click(...at(0, 0));
