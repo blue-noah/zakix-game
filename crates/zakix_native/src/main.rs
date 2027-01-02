@@ -1,0 +1,189 @@
+//! La finestra sul Mac: gli eventi entrano in un [`zakix_play::Player`], i quadri vanno alla GPU.
+//! Nessuna regola di gioco, qui.
+
+#[cfg(target_os = "macos")]
+fn main() -> Result<(), zakix_native::gpu::Error> {
+    window::run()
+}
+
+#[cfg(not(target_os = "macos"))]
+fn main() {
+    eprintln!("Zakix, per ora, apre una finestra solo sul Mac.");
+}
+
+/// Il ciclo degli eventi di winit.
+#[cfg(target_os = "macos")]
+mod window {
+    use std::path::PathBuf;
+    use std::process::Command;
+    use std::sync::Arc;
+    use std::time::{Instant, SystemTime, UNIX_EPOCH};
+    use std::{env, fs};
+
+    use winit::application::ApplicationHandler;
+    use winit::dpi::LogicalSize;
+    use winit::event::{ElementState, KeyEvent, MouseButton, WindowEvent};
+    use winit::event_loop::{ActiveEventLoop, EventLoop};
+    use winit::keyboard::{KeyCode, PhysicalKey};
+    use winit::window::{Fullscreen, Window, WindowId};
+    use zakix_core::game::Mode;
+    use zakix_native::gpu::{Error, Gpu};
+    use zakix_native::keys::{self, Key};
+    use zakix_native::place::{self, Screen};
+    use zakix_play::{Day, Player, Setup};
+    use zakix_scene::{List, View};
+
+    struct App {
+        player: Player,
+        list: List,
+        file: PathBuf,
+        window: Option<(Arc<Window>, Gpu, Screen)>,
+        mouse: (f64, f64),
+        last: Instant,
+        /// Perché ci si è fermati, se non è per scelta di chi gioca.
+        trouble: Option<Error>,
+    }
+
+    /// Una preferenza del sistema, come la scrive `defaults`.
+    fn preference(words: &[&str]) -> String {
+        let answer = Command::new("/usr/bin/defaults").arg("read").args(words).output();
+        answer.map_or_else(|_| String::new(), |answer| String::from_utf8_lossy(&answer.stdout).into_owned())
+    }
+
+    fn now() -> (Day, u32) {
+        let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
+        (Day::of(now.as_secs()), now.subsec_nanos())
+    }
+
+    pub fn run() -> Result<(), Error> {
+        let file = place::file(&PathBuf::from(env::var_os("HOME").ok_or("manca HOME")?));
+        let (day, seed) = now();
+        let setup = Setup {
+            view: View::new(1_000, 760),
+            language: place::language(&preference(&["-g", "AppleLanguages"])),
+            calm: preference(&["com.apple.universalaccess", "reduceMotion"]).trim() == "1",
+            day,
+            seed,
+        };
+        let mut app = App {
+            player: Player::new(setup, &fs::read_to_string(&file).unwrap_or_default()),
+            list: List::new(),
+            file,
+            window: None,
+            mouse: (0.0, 0.0),
+            last: Instant::now(),
+            trouble: None,
+        };
+        EventLoop::new()?.run_app(&mut app)?;
+        app.trouble.map_or(Ok(()), Err)
+    }
+
+    impl App {
+        fn open(&mut self, events: &ActiveEventLoop) -> Result<(), Error> {
+            let looks = Window::default_attributes()
+                .with_title("Zakix")
+                .with_inner_size(LogicalSize::new(1_000, 760))
+                .with_min_inner_size(LogicalSize::new(320, 420));
+            let window = Arc::new(events.create_window(looks)?);
+            let size = window.inner_size();
+            let gpu = Gpu::new(Arc::clone(&window), size.width, size.height)?;
+            let screen = Screen::new(size.width, size.height, window.scale_factor());
+            self.player.resize(screen.view);
+            self.last = Instant::now();
+            window.request_redraw();
+            self.window = Some((window, gpu, screen));
+            Ok(())
+        }
+
+        fn measure(&mut self) {
+            if let Some((window, gpu, screen)) = &mut self.window {
+                let size = window.inner_size();
+                gpu.resize(size.width, size.height);
+                *screen = Screen::new(size.width, size.height, window.scale_factor());
+                self.player.resize(screen.view);
+            }
+        }
+
+        fn frame(&mut self) {
+            let passed = self.last.elapsed();
+            self.last = Instant::now();
+            self.player.advance(u32::try_from(passed.as_micros()).unwrap_or(u32::MAX), &mut |_, _| {});
+            self.player.draw(&mut self.list);
+            if let Some((window, gpu, screen)) = &mut self.window {
+                gpu.draw(&self.list, screen.scale);
+                window.request_redraw();
+            }
+            if let Some(text) = self.player.save()
+                && let Err(error) = place::save(&self.file, text)
+            {
+                eprintln!("Zakix: i record non si salvano: {error}");
+            }
+        }
+
+        fn key(&mut self, code: KeyCode, down: bool) {
+            match keys::key(code) {
+                Some(Key::Hold(button)) => self.player.hold(button, down),
+                Some(Key::Cut) if down => self.player.strike(),
+                Some(Key::Pause) if down => self.player.pause(!self.player.paused()),
+                Some(Key::Again) if down => self.player.again(),
+                Some(Key::Play(mode)) if down => self.play(mode),
+                Some(Key::FullScreen) if down => self.full_screen(),
+                _ => {}
+            }
+        }
+
+        fn play(&mut self, mode: Mode) {
+            self.player.today(now().0);
+            self.player.play(mode);
+        }
+
+        fn full_screen(&self) {
+            if let Some((window, ..)) = &self.window {
+                let full = window.fullscreen().is_none().then_some(Fullscreen::Borderless(None));
+                window.set_fullscreen(full);
+            }
+        }
+
+        fn mouse(&mut self, state: ElementState) {
+            if state == ElementState::Released {
+                self.player.release();
+            } else if let Some((_, _, screen)) = &self.window {
+                let (x, y) = screen.point(self.mouse.0, self.mouse.1);
+                self.player.press(x, y);
+            }
+        }
+    }
+
+    impl ApplicationHandler for App {
+        fn resumed(&mut self, events: &ActiveEventLoop) {
+            if self.window.is_none()
+                && let Err(error) = self.open(events)
+            {
+                self.trouble = Some(error);
+                events.exit();
+            }
+        }
+
+        fn window_event(&mut self, events: &ActiveEventLoop, _: WindowId, event: WindowEvent) {
+            match event {
+                WindowEvent::CloseRequested => events.exit(),
+                WindowEvent::RedrawRequested => self.frame(),
+                WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } => self.measure(),
+                WindowEvent::Focused(false) => self.player.pause(true),
+                WindowEvent::CursorMoved { position, .. } => {
+                    self.mouse = (position.x, position.y);
+                    if let Some((_, _, screen)) = &self.window {
+                        let (x, y) = screen.point(position.x, position.y);
+                        self.player.slide(x, y);
+                    }
+                }
+                WindowEvent::MouseInput { state, button: MouseButton::Left, .. } => self.mouse(state),
+                WindowEvent::KeyboardInput {
+                    event: KeyEvent { physical_key: PhysicalKey::Code(code), state, repeat: false, .. },
+                    ..
+                } => self.key(code, state.is_pressed()),
+                _ => {}
+            }
+        }
+    }
+}
