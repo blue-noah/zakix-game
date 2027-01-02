@@ -68,6 +68,7 @@ pub struct Scene {
     since_zakun: u8,
     since_cut: u8,
     since_broken: u8,
+    since_over: u8,
     shake: i16,
     steps: u8,
 }
@@ -99,6 +100,7 @@ impl Scene {
             since_zakun: STILL,
             since_cut: STILL,
             since_broken: STILL,
+            since_over: STILL,
             shake: 0,
             steps: 0,
         }
@@ -136,7 +138,13 @@ impl Scene {
     pub fn step(&mut self, session: &Session, events: Events) {
         let game = session.game();
         self.steps = self.steps.wrapping_add(1);
-        for age in [&mut self.zoomed, &mut self.since_zakun, &mut self.since_cut, &mut self.since_broken] {
+        for age in [
+            &mut self.zoomed,
+            &mut self.since_zakun,
+            &mut self.since_cut,
+            &mut self.since_broken,
+            &mut self.since_over,
+        ] {
             *age = older(*age);
         }
         self.shake = part(self.shake, ONE / 8 * 7);
@@ -168,6 +176,9 @@ impl Scene {
         if events.has(Event::Broken) {
             self.since_broken = 0;
             self.shake = SHAKE;
+        }
+        if events.has(Event::Over) {
+            self.since_over = 0;
         }
         self.follow(session, events);
         self.surface.step(game, events);
@@ -265,12 +276,18 @@ impl Scene {
             list.line(from, tip, 4 * DOT, Color::Light);
             list.disc(tip, 7 * DOT, Color::Light);
         }
-        tenant.draw(list);
-
         board.header(session, self.view, list);
-        if session.over() && self.since_broken >= PAUSE {
+        if self.card(session) {
             board.card(session, self.view, list);
+        } else {
+            tenant.draw(list);
         }
+    }
+
+    /// Se si vede la scheda di fine partita: da quel momento si può ricominciare.
+    #[must_use]
+    pub fn card(&self, session: &Session) -> bool {
+        session.over() && self.since_over >= PAUSE
     }
 
     /// Il pezzo che cade: gira, rimpicciolisce verso il centro e si perde nel buio.

@@ -135,7 +135,8 @@ impl Palette {
     pub(crate) fn new(paint: &Paint, cuts: usize, turning: u8, fallen: u8) -> Self {
         let slab = |cuts: usize| paint.slabs[cuts % paint.slabs.len()];
         let before = slab(cuts + paint.slabs.len() - 1);
-        let now = mix(slab(cuts), before, turning);
+        // Una lastra nuova ha già il suo colore.
+        let now = if cuts == 0 { slab(0) } else { mix(slab(cuts), before, turning) };
         let piece = mix(before, paint.ground, fallen);
         let mut palette = Self::BLACK;
         for (color, rgb) in [
@@ -180,7 +181,7 @@ mod tests {
     fn given_a_cut_then_the_slab_goes_from_the_old_colour_to_the_new_one_and_the_piece_keeps_the_old() {
         let colors = |cuts, turning, fallen| Palette::new(&PAPER, cuts, turning, fallen);
 
-        assert_eq!(colors(0, 0, 0).rgb(Color::Slab), CORAL);
+        assert_eq!(colors(0, 200, 0).rgb(Color::Slab), CORAL);
         assert_eq!(colors(7, 0, 0).rgb(Color::Slab), GOLD);
         assert_eq!(colors(1, 0, 0).rgb(Color::Piece), CORAL);
         assert_eq!(colors(1, 128, 0).rgb(Color::Slab), mix(GOLD, CORAL, 128));

@@ -1,9 +1,10 @@
 # I comandi di Zakix. L'elenco con le spiegazioni è in CLAUDE.md.
 
-.PHONY: check fmt clippy test test-wasm deny mutants pilot snapshot
+.PHONY: check fmt clippy test test-wasm deny mutants pilot snapshot web web-test serve
 
 # L'edizione completa (ADR 0009). Senza, è quella gratuita: i controlli provano tutte e due.
 FULL := zakix_core/full,zakix_scene/full
+WEB := wasm32-unknown-unknown
 
 check: fmt clippy test test-wasm deny
 
@@ -13,6 +14,7 @@ fmt:
 clippy:
 	cargo clippy --workspace --all-targets --locked -- -D warnings
 	cargo clippy --workspace --all-targets --locked --features $(FULL) -- -D warnings
+	cargo clippy --package zakix_web --target $(WEB) --locked -- -D warnings
 
 # Copertura 100% di righe, regioni e funzioni. Fuori solo ciò che dice docs/architettura.md, punto 5.
 COVERED := --ignore-filename-regex '(/main\.rs|/examples/)'
@@ -44,3 +46,17 @@ pilot:
 # Dei quadri di ogni mondo in snapshots/, da guardare prima di aggiornare le impronte della scena.
 snapshot:
 	cargo run --quiet --release --locked --package zakix_scene --features full --example snapshot
+
+# La versione web in web/dist. Con l'edizione completa non si deve compilare (ADR 0009).
+web:
+	./scripts/build-web.sh
+	@if cargo check --quiet --package zakix_web --target $(WEB) --locked --features $(FULL) 2>/dev/null; then \
+		echo "errore: la versione web si compila con l'edizione completa"; exit 1; fi
+
+# La stessa, giocata in Chromium e in WebKit. Le schermate vanno in web/smoke/shots.
+web-test: web
+	npm ci --prefix web/smoke --no-audit --no-fund
+	node web/smoke/smoke.mjs
+
+serve: web
+	node web/smoke/serve.mjs
