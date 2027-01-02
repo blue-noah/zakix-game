@@ -1,6 +1,6 @@
 # Geo3D sul V9968: serve a Zakix?
 
-1° gennaio 2027. Studio, non una decisione: quella sarà un ADR, con la seconda sonda (ADR 0011).
+1° gennaio 2027. Studio. La decisione è nell'[ADR 0017](../adr/0017-msx-taglio-e-zoom.md).
 
 ## Risposta
 

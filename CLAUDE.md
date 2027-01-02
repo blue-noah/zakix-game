@@ -38,6 +38,7 @@ Nel `Makefile`, da tenere aggiornati qui. Quelli segnati con ○ arrivano con la
 | `uv run scripts/glyphs.py` | rigenera le lettere dal font |
 | `make play` | il gioco sul Mac, edizione completa |
 | `make web` | la versione web in `web/dist`; `make serve` la serve in locale |
+| `make phone` | come `make serve`, ma aperta alla rete di casa: per provarla su un telefono |
 | `make web-test` | la gioca in Chromium e WebKit, e salva le schermate |
 | `make -C amiga probe probe-stock` | la sonda su A1200 con 68030 e di serie |
 | `make -C amiga draw draw-stock` | la sonda del disegno: lastra, taglio e zoom |

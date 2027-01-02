@@ -53,6 +53,8 @@ Amiga e MSX sono emulati. Il dettaglio è nell'ADR 0011.
 
 ## Domande
 
+Risposte del 2 gennaio 2027: sì alle prime tre. Il bilanciamento è cambiato, l'MSX è deciso nell'ADR 0017, e il gioco va sul sito dopo una prova su un telefono (`make phone`).
+
 1. **Il bilanciamento.** Proposta: in Tensione la lama spezzata costa 5 secondi invece di chiudere la partita, e un mondo ne dà 5 invece di 15. Su 300 partite: prudente 3 273, medio 6 248, temerario 6 251.
 2. **L'MSX.** Il taglio dura 0,3 s sullo Z80. Proposta: coprirlo con un'animazione a gioco fermo, contorno animato nello zoom, e Geo3D quando la cartuccia ce l'ha.
 3. **La versione web sul sito.** Il gioco è pronto per `/play/`. Proposta: prima provarlo a mano su un telefono, poi pubblicarlo.
