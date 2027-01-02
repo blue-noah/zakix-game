@@ -253,6 +253,8 @@ jobs:
           cd "$RUNNER_TEMP" && ./copperline.AppImage --appimage-extract > /dev/null
       - name: The reference game
         run: make -C amiga probe probe-stock CONTAINER=podman LLC="$LLC" COPPERLINE="$RUNNER_TEMP/squashfs-root/AppRun"
+      - name: A slab on the blitter
+        run: make -C amiga draw-stock CONTAINER=podman LLC="$LLC" COPPERLINE="$RUNNER_TEMP/squashfs-root/AppRun"
 
   # La partita di riferimento su uno Z80 emulato: la stessa impronta del Mac (ADR 0011).
   msx:
@@ -307,6 +309,9 @@ jobs:
       - name: The reference game
         timeout-minutes: 15
         run: xvfb-run -a make -C msx core-check
+      - name: A slab on the V9968
+        timeout-minutes: 5
+        run: xvfb-run -a make -C msx draw-check
 
   # Il solo controllo che main chiede: ogni lavoro è passato, o non serviva.
   ci-ok:

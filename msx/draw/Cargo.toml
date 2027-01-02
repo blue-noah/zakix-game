@@ -1,0 +1,28 @@
+# La seconda sonda sullo Z80 (ADR 0011): una lastra, un taglio e lo zoom, con i tempi di ogni parte. Fuori
+# dal workspace, come la prima.
+[package]
+name = "zakix_msx_draw"
+description = "Una lastra di Zakix disegnata dal V9968 con uno Z80 a 3,58 MHz"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license-file = "../../LICENSE"
+
+[lib]
+crate-type = ["staticlib"]
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+# Il rustc del Mac non conosce lo Z80.
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_arch, values("z80"))'] }
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+
+[profile.release]
+opt-level = 2
+lto = "fat"
+codegen-units = 1
+debug = false
+
+[workspace]

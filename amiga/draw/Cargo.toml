@@ -1,0 +1,30 @@
+# La seconda sonda sull'Amiga (ADR 0011): una lastra, un taglio e lo zoom, con i tempi di ogni parte. Fuori
+# dal workspace, perché parla con l'hardware: si compila con `make -C amiga draw`.
+[package]
+name = "zakix_amiga_draw"
+description = "Una lastra di Zakix disegnata dal blitter"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license-file = "../../LICENSE"
+
+[lib]
+crate-type = ["staticlib"]
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+debug = false
+
+[profile.dev]
+panic = "abort"
+
+[workspace]
