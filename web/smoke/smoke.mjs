@@ -7,8 +7,9 @@ import { chromium, webkit } from 'playwright';
 import { serve } from './serve.mjs';
 
 const here = path => fileURLToPath(new URL(path, import.meta.url));
-const server = await serve(process.argv[2] ?? here('../dist'));
-const address = `http://127.0.0.1:${server.address().port}/play/`;
+// Con ADDRESS prova un gioco che qualcun altro serve già.
+const server = process.env.ADDRESS ? null : await serve(process.argv[2] ?? here('../dist'));
+const address = process.env.ADDRESS ?? `http://127.0.0.1:${server.address().port}/play/`;
 await mkdir(here('shots'), { recursive: true });
 
 async function play(type, size, options) {
@@ -133,7 +134,7 @@ const phone = { viewport: { width: 375, height: 740 }, deviceScaleFactor: 2, has
 const desktop = { viewport: { width: 1280, height: 800 }, locale: 'en-US' };
 const games = [chromium, webkit].flatMap(type => [play(type, 'telefono', phone), play(type, 'scrivania', desktop)]);
 const results = await Promise.allSettled(games);
-server.close();
+server?.close();
 for (const { reason } of results.filter(result => result.status === 'rejected')) {
   console.error(`FAIL ${reason.message}`);
   process.exitCode = 1;

@@ -1,0 +1,11 @@
+# Le intestazioni del gioco su Cloudflare. La politica è la stessa con cui lo provano i browser
+# (web/smoke/serve.mjs la legge da qui).
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Cache-Control: no-cache
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+# La cartella porta l'impronta di ciò che contiene: non cambia mai.
+/play/v/*
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable

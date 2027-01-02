@@ -215,6 +215,16 @@ jobs:
           npx --prefix web/smoke playwright install --with-deps chromium webkit
       - name: Build and play
         run: make web-test
+      - name: The Worker that publishes it
+        run: make worker-test
+      - name: Keep the game for the deploy
+        if: github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web-dist
+          path: web/dist
+          if-no-files-found: error
+          retention-days: 7
       - name: The pictures
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -223,6 +233,38 @@ jobs:
           path: web/smoke/shots
           if-no-files-found: ignore
           retention-days: 7
+
+  # Pubblica l'edizione gratuita su zakix.keepcalm.fun/play/ (ADR 0012), proprio quella appena provata. Parte
+  # solo quando il repository ha la variabile CLOUDFLARE_ACCOUNT_ID e il segreto CLOUDFLARE_API_TOKEN.
+  deploy:
+    needs: web
+    if: github.ref == 'refs/heads/main' && github.event_name != 'schedule' && vars.CLOUDFLARE_ACCOUNT_ID != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - name: The game that was played
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: web-dist
+          path: web/dist
+      - name: Put the game and its Worker together
+        run: make worker
+      - name: Deploy to Cloudflare Workers
+        working-directory: web/cloudflare
+        env:
+          CF_SEND_TELEMETRY: 'false'
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --no-install cf deploy --prebuilt --message "$GITHUB_SHA"
 
   # La partita di riferimento su un Amiga emulato: la stessa impronta del Mac (ADR 0011).
   amiga:
