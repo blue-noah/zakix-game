@@ -13,17 +13,19 @@ path = "src/main.rs"
 
 [dependencies]
 zakix_core = { path = "../zakix_core" }
+zakix_audio = { path = "../zakix_audio" }
 zakix_play = { path = "../zakix_play" }
 zakix_scene = { path = "../zakix_scene" }
 
 # Solo sul Mac, per ora: altrove il crate si compila e si prova, ma non apre finestre.
 [target.'cfg(target_os = "macos")'.dependencies]
+cpal = { version = "0.18.2", default-features = false }
 wgpu = { version = "31.0.1", default-features = false, features = ["metal", "wgsl", "std"] }
 winit = { version = "0.30.13", default-features = false, features = ["rwh_06"] }
 
 [features]
 # L'edizione completa (ADR 0009): è quella che apre `make play`.
-full = ["zakix_core/full", "zakix_scene/full", "zakix_play/full"]
+full = ["zakix_core/full", "zakix_scene/full", "zakix_audio/full", "zakix_play/full"]
 
 [lints]
 workspace = true

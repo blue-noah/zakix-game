@@ -1,9 +1,9 @@
 # I comandi di Zakix. L'elenco con le spiegazioni è in CLAUDE.md.
 
-.PHONY: check fmt clippy test test-wasm deny mutants pilot snapshot web web-test serve play
+.PHONY: check fmt clippy test test-wasm deny mutants pilot snapshot web web-test serve play sounds
 
 # L'edizione completa (ADR 0009). Senza, è quella gratuita: i controlli provano tutte e due.
-FULL := zakix_core/full,zakix_scene/full,zakix_play/full
+FULL := zakix_core/full,zakix_scene/full,zakix_play/full,zakix_audio/full
 WEB := wasm32-unknown-unknown
 
 check: fmt clippy test test-wasm deny
@@ -48,6 +48,10 @@ pilot:
 # Dei quadri di ogni mondo in snapshots/, da guardare prima di aggiornare le impronte della scena.
 snapshot:
 	cargo run --quiet --release --locked --package zakix_scene --features full --example snapshot
+
+# Tutti i suoni in snapshots/suoni.wav, da ascoltare.
+sounds:
+	cargo run --quiet --release --locked --package zakix_audio --features full --example wav
 
 # Il gioco sul Mac, edizione completa.
 play:

@@ -11,6 +11,7 @@
 extern crate std;
 
 mod board;
+mod cue;
 pub mod font;
 mod letters;
 mod list;
@@ -23,6 +24,7 @@ mod view;
 mod words;
 
 pub use board::Board;
+pub use cue::Cue;
 pub use letters::{Letter, Outline};
 pub use list::{CORNERS, Corners, List, SHAPES, Shape, Spot};
 pub use palette::{Color, Palette, Rgb};

@@ -75,7 +75,7 @@ jobs:
             echo "rules=$(has '^crates/zakix_(core|scene)/')"
             echo "amiga=$(has '^amiga/|^crates/zakix_core/')"
             echo "msx=$(has '^msx/|^crates/zakix_core/')"
-            echo "web=$(has '^web/|^scripts/build-web\.sh$|^crates/zakix_(core|scene|play|web)/')"
+            echo "web=$(has '^web/|^scripts/build-web\.sh$|^crates/zakix_(core|scene|play|audio|web)/')"
             echo "deps=$(has '(^|/)Cargo\.(toml|lock)$|^deny\.toml$')"
           } | tee -a "$GITHUB_OUTPUT"
 

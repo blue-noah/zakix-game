@@ -12,11 +12,20 @@ crate-type = ["cdylib", "rlib"]
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 zakix_core = { path = "../zakix_core" }
+zakix_audio = { path = "../zakix_audio" }
 zakix_play = { path = "../zakix_play" }
 zakix_scene = { path = "../zakix_scene" }
 wasm-bindgen = "0.2.131"
 js-sys = "0.3.108"
 web-sys = { version = "0.3.108", features = [
+    "AudioBuffer",
+    "AudioBufferSourceNode",
+    "AudioContext",
+    "AudioContextState",
+    "AudioDestinationNode",
+    "AudioNode",
+    "AudioScheduledSourceNode",
+    "BaseAudioContext",
     "CanvasRenderingContext2d",
     "Document",
     "DomStringMap",

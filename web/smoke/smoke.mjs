@@ -43,6 +43,7 @@ async function play(type, size, options) {
     }
 
     // In Flusso una lama spezzata non chiude la partita: si riprova finché un taglio riesce.
+    assert.equal(await read('audio'), 'waiting', 'prima di un gesto non c’è suono');
     await page.locator('#flow').click();
     const box = await game.boundingBox();
     const at = (x, y) => [box.x + box.width / 2 + x * box.width, box.y + box.height / 2 + y * box.height];
@@ -59,6 +60,9 @@ async function play(type, size, options) {
     }
     assert.ok(Number(await read('score')) > 0, 'un taglio dà punti');
     await shoot('gioco');
+
+    // Il suono parte con il primo gesto.
+    await until('audio', ['running']);
 
     // Le frecce muovono il cursore, e lo spazio taglia.
     await page.keyboard.press('Space');
@@ -88,10 +92,14 @@ async function play(type, size, options) {
     await page.mouse.click(...at(0, 0));
     await until('state', ['playing']);
 
-    // Il modo e il record restano.
+    // Il modo, il record e il suono spento restano.
+    await page.keyboard.press('KeyM');
+    await page.waitForFunction(() => document.getElementById('sound').ariaPressed === 'false');
     await page.reload();
     await until('state', ['ready']);
     assert.equal(await page.locator('#flow').getAttribute('aria-pressed'), 'true', 'il modo resta');
+    assert.equal(await page.locator('#sound').getAttribute('aria-pressed'), 'false', 'il suono resta spento');
+    await page.locator('#sound').click();
     assert.match(await page.evaluate(() => localStorage.getItem('zakix')), /^zakix 1\n[^]*\nflow [1-9]/);
 
     // In Tensione prima o poi si perde, e appare la scheda.

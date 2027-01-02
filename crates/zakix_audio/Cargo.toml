@@ -1,0 +1,18 @@
+[package]
+name = "zakix_audio"
+description = "I suoni di Zakix, calcolati (ADR 0010)"
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+zakix_scene = { path = "../zakix_scene" }
+
+[features]
+# I timbri dei mondi a pagamento (ADR 0009).
+full = ["zakix_scene/full"]
+
+[lints]
+workspace = true

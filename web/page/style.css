@@ -19,6 +19,10 @@ button {
   background: none; color: inherit; font: inherit; cursor: pointer;
 }
 button[aria-pressed="true"] { background: oklch(0.84 0.15 82); border-color: transparent; color: oklch(0.24 0.08 315); }
+#sound { padding: 0 .5rem; background: none; color: inherit; border-color: oklch(0.45 0.11 315); }
+#sound svg { display: block; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#sound .horn { fill: currentColor; }
+#sound[aria-pressed="true"] .off, #sound[aria-pressed="false"] .on { display: none; }
 button:focus-visible { outline: 3px solid oklch(0.98 0.015 70); outline-offset: 2px; }
 #trouble { position: absolute; inset: 40% 1rem auto; text-align: center; }
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
